@@ -1,39 +1,76 @@
 // ====== BACKEND TIỀN TRỌ - NHIỀU PHÒNG ======
 // Dán vào: Sheet > Tiện ích mở rộng > Apps Script. Mỗi phòng có một mã riêng (không còn KEY chung).
 const TZ = 'GMT+7';
-const HEAD = ['id','name','total','payer','mode','val','date','note','room','period'];
+const HEAD = ['id','name','total','payer','mode','val','date','note','room','period','to','recv'];
 
+function colLetter_(n){ let s=''; for(;n>0;n=Math.floor((n-1)/26)) s=String.fromCharCode(65+(n-1)%26)+s; return s; }
 function sheet_(n, head, txt){
   const ss = SpreadsheetApp.getActive(); let s = ss.getSheetByName(n);
-  if(!s){ s = ss.insertSheet(n); s.appendRow(head); (txt||[]).forEach(c=>s.getRange(c+':'+c).setNumberFormat('@')); s.setFrozenRows(1); }
+  if(!s){ s = ss.insertSheet(n); s.appendRow(head); (txt||[]).forEach(c=>s.getRange(c+':'+c).setNumberFormat('@')); s.setFrozenRows(1); return s; }
+  const cur = s.getRange(1,1,1,s.getLastColumn()).getValues()[0];
+  for(let i=cur.length;i<head.length;i++){
+    s.getRange(1,i+1).setValue(head[i]);
+    const c = colLetter_(i+1); if((txt||[]).indexOf(c)>=0) s.getRange(c+':'+c).setNumberFormat('@');
+  }
   return s;
 }
-const dat_ = () => sheet_('DuLieu', HEAD, ['A','G','H','I','J']);
-const his_ = () => sheet_('LichSu', ['room','pid','label','closed','n0','n1','count','total','o0','o1'], ['A','B','C','D']);
+function jsonVal_(v,fb){ if(v==null||v==='') return fb; if(typeof v!=='string') return v; try{ return JSON.parse(v); }catch(e){ return fb; } }
+const dat_ = () => sheet_('DuLieu', HEAD, ['A','G','H','I','J','K']);
+const his_ = () => sheet_('LichSu', ['room','pid','label','closed','n0','n1','count','total','o0','o1','namesJson','oJson'], ['A','B','C','D','K','L']);
 const rem_ = () => sheet_('NhacHen', ['id','title','type','val','time','bal','on','last','room'], ['A','D','E','H','I']);
 const tok_ = () => sheet_('Tokens', ['dev','token','ts','room'], ['D']);
-const rom_ = () => sheet_('Phong', ['room','month','n0','n1','created'], ['A','B']);
+const rom_ = () => sheet_('Phong', ['room','month','n0','n1','created','namesJson'], ['A','B','F']);
 
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function day_(v){ return v instanceof Date ? Utilities.formatDate(v,TZ,'yyyy-MM-dd') : String(v); }
 function tm_(v){ return v instanceof Date ? Utilities.formatDate(v,TZ,'HH:mm') : String(v); }
 function money_(n){ return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' đ'; }
-const chr_ = () => sheet_('TrucNhat', ['id','title','every','start','who0','time','notify','last','doneKey','doneBy','cnt0','cnt1','room'], ['A','D','F','H','I','M']);
+const chr_ = () => sheet_('TrucNhat', ['id','title','every','start','who0','time','notify','last','doneKey','doneBy','cnt0','cnt1','room','cntJson'], ['A','D','F','H','I','M','N']);
 function dnum_(s){ const p=String(s).split('-'); return Date.UTC(+p[0],+p[1]-1,+p[2])/864e5; }
 function dstr_(n){ return new Date(n*864e5).toISOString().slice(0,10); }
-function cyc_(c,today){ const L=+c.every||1, a=dnum_(c.start), k=Math.floor((dnum_(today)-a)/L); return {k, start:dstr_(a+k*L), who:(((+c.who0+k)%2)+2)%2}; }
+function cyc_(c,today,names){ const n=Math.max(2,(names||[]).length||2), L=+c.every||1, a=dnum_(c.start), k=Math.floor((dnum_(today)-a)/L); return {k, start:dstr_(a+k*L), who:((((+c.who0||0)+k)%n)+n)%n}; }
 function readChores_(room){
+  const nm = names_(room), n = nm.length;
   return chr_().getDataRange().getValues().slice(1).filter(r=>r[0]!==''&&String(r[12])===room)
-    .map(r=>({id:Number(r[0]),title:String(r[1]),every:+r[2]||1,start:day_(r[3]),who0:+r[4]||0,time:tm_(r[5]),notify:+r[6]||0,doneKey:day_(r[8]),doneBy:r[9]===''?-1:+r[9],cnt:[+r[10]||0,+r[11]||0]}));
+    .map(r=>{
+      let cnt = jsonVal_(r[13],null); if(!Array.isArray(cnt)) cnt = [+r[10]||0,+r[11]||0];
+      return {id:Number(r[0]),title:String(r[1]),every:+r[2]||1,start:day_(r[3]),who0:+r[4]||0,time:tm_(r[5]),notify:+r[6]||0,doneKey:day_(r[8]),doneBy:r[9]===''?-1:+r[9],cnt:Array.from({length:n},(_,i)=>Math.max(0,+cnt[i]||0))};
+    });
 }
 function chRow_(s,id,room){
-  const n=s.getLastRow(); if(n<2) return 0; const v=s.getRange(1,1,n,13).getValues();
+  const n=s.getLastRow(); if(n<2) return 0; const v=s.getRange(1,1,n,14).getValues();
   for(let i=1;i<n;i++) if(String(v[i][0])===String(id)&&String(v[i][12])===room) return i+1;
   return 0;
 }
-function shareOf_(it){
-  const t=Math.max(0,+it.total||0), v=+it.val||0;
-  switch(it.mode){ case 'equal':return t/2; case 'pct':return t*Math.max(0,Math.min(v,100))/100; case 'fixed':return Math.max(0,Math.min(v,t)); case 'full': case 'pay':return t; default:return 0; }
+function sharesOf_(it,n){
+  const t=Math.max(0,+it.total||0), v=+it.val||0, p=+it.payer||0, out=Array(n).fill(0);
+  if(it.mode==='pay') return out;
+  const raw = Array.isArray(it.to)&&it.to.length ? it.to : [p,1-p];
+  const P = [...new Set(raw.map(x=>Math.max(0,Math.min(n-1,+x||0))))], k = P.length; if(!k) return out;
+  const each = it.mode==='equal' ? t/k : it.mode==='pct' ? t*Math.max(0,Math.min(v,100))/100 : it.mode==='fixed' ? Math.max(0,Math.min(v,t)) : it.mode==='full' ? t/Math.max(1,k-1) : 0;
+  P.forEach(j=>{ if(j!==p&&each>0) out[j]+=each; }); return out;
+}
+function shareOf_(it,n){ if(it.mode==='pay') return Math.max(0,+it.total||0); const a=sharesOf_(it,n||2); return a.length?a[0]:0; }
+function balancesOf_(items,n){
+  const bal=Array(n).fill(0);
+  (items||[]).forEach(it=>{
+    const t=Math.max(0,+it.total||0), p=+it.payer||0;
+    if(it.mode==='pay'){ const r=it.recv==null?1-p:+it.recv; if(r>=0&&r<n){ bal[p]+=t; bal[r]-=t; } return; }
+    sharesOf_(it,n).forEach((a,j)=>{ if(a>0){ bal[p]+=a; bal[j]-=a; } });
+  });
+  return bal.map(x=>Math.round(x));
+}
+function balances_(d){ return balancesOf_(d.items,d.names); }
+function settle_(bal){
+  const debt=[],credit=[]; (bal||[]).forEach((v,i)=>{ const x=Math.round(+v||0); if(x<=-1) debt.push({i,a:-x}); else if(x>=1) credit.push({i,a:x}); });
+  debt.sort((a,b)=>b.a-a.a); credit.sort((a,b)=>b.a-a.a);
+  const out=[]; let di=0,ci=0;
+  while(di<debt.length&&ci<credit.length){ const d=debt[di],c=credit[ci],amt=Math.min(d.a,c.a); if(amt>=1) out.push({from:d.i,to:c.i,amount:amt}); d.a-=amt; c.a-=amt; if(d.a<1) di++; if(c.a<1) ci++; }
+  const rest=debt.slice(di).reduce((s,x)=>s+x.a,0); if(rest>0&&out.length) out[out.length-1].amount+=rest;
+  return out;
+}
+function carryItem_(cmd,label,today,seq){
+  return {id:Date.now()+1+(seq||0),name:'Nợ kỳ trước ('+label+')',total:Math.round(Math.abs(cmd.amount)),payer:+cmd.to||0,mode:'full',val:0,date:today,note:'',to:[+cmd.from||0],recv:+cmd.to||0};
 }
 function newCode_(){ return Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase().match(/.{4}/g).join('-'); }
 
@@ -45,20 +82,68 @@ function roomRow_(code){
   for(let i=0;i<v.length;i++) if(String(v[i][0])===code) return i+2;
   return 0;
 }
-function names_(room){ const p=rom_().getRange(roomRow_(room),1,1,5).getValues()[0]; return [String(p[2]||'Người 1'),String(p[3]||'Người 2')]; }
-function setSet_(room,st){ rom_().getRange(roomRow_(room),2,1,3).setValues([[st.month||'',st.names[0],st.names[1]]]); }
-
+function names_(room){
+  const rr = roomRow_(room); if(!rr) return ['Người 1','Người 2'];
+  const p = rom_().getRange(rr,2,1,5).getValues()[0];
+  let a = jsonVal_(p[4],null);
+  if(!Array.isArray(a)||a.length<2) a = [String(p[1]||'Người 1'),String(p[2]||'Người 2')];
+  return a.slice(0,8).map(String);
+}
+function setSet_(room,st){
+  const rr = roomRow_(room), nm = Array.isArray(st.names)&&st.names.length>=2 ? st.names : names_(room);
+  rom_().getRange(rr,2,1,3).setValues([[st.month||'',String(nm[0]),String(nm[1])]]);
+  rom_().getRange(rr,6,1,1).setValue(JSON.stringify(nm.map(String)));
+}
+function itemFromRow_(r){
+  const p = +r[3]||0, to = jsonVal_(r[10],null);
+  const it = {id:Number(r[0]),name:String(r[1]),total:Number(r[2]),payer:p,mode:String(r[4]),val:Number(r[5]),date:day_(r[6]),note:String(r[7]),
+    to:Array.isArray(to)&&to.length ? to.map(x=>Math.max(0,+x||0)) : [p,1-p]};
+  if(it.mode==='pay') it.recv = (r[11]===''||r[11]==null) ? 1-p : Math.max(0,+r[11]||0);
+  else if(r[11]!==''&&r[11]!=null) it.recv = Math.max(0,+r[11]||0);
+  return it;
+}
 function read_(room){
   const rr = roomRow_(room); if(!rr) return null;
-  const p = rom_().getRange(rr,1,1,5).getValues()[0];
+  const p = rom_().getRange(rr,2,1,5).getValues()[0];
   const rows = dat_().getDataRange().getValues().slice(1).filter(r=>r[0]!==''&&String(r[8])===room);
-  const mk = r=>({id:Number(r[0]),name:String(r[1]),total:Number(r[2]),payer:Number(r[3]),mode:String(r[4]),val:Number(r[5]),date:day_(r[6]),note:String(r[7])});
-  const items = rows.filter(r=>String(r[9]||'')==='').map(mk);
+  const items = rows.filter(r=>String(r[9]||'')==='').map(itemFromRow_);
   const hist = his_().getDataRange().getValues().slice(1).filter(r=>String(r[0])===room)
-    .map(r=>({pid:String(r[1]),label:String(r[2]),closed:day_(r[3]),names:[String(r[4]),String(r[5])],count:+r[6],total:+r[7],o:[+r[8],+r[9]]})).reverse();
-  return { room, items, hist, chores:readChores_(room), rem:readRem_(room), settings:{ month:String(p[1]), names:[String(p[2]||'Người 1'),String(p[3]||'Người 2')] } };
+    .map(r=>{
+      let nm = jsonVal_(r[10],null); if(!Array.isArray(nm)||nm.length<2) nm = [String(r[4]||'Người 1'),String(r[5]||'Người 2')];
+      let bal = jsonVal_(r[11],null); if(!Array.isArray(bal)) bal = [(+r[9]||0)-(+r[8]||0),(+r[8]||0)-(+r[9]||0)];
+      return {pid:String(r[1]),label:String(r[2]),closed:day_(r[3]),names:nm.map(String),count:+r[6],total:+r[7],o:[+r[8]||0,+r[9]||0],bal:bal.map(x=>+x||0)};
+    }).reverse();
+  let names = jsonVal_(p[4],null); if(!Array.isArray(names)||names.length<2) names = [String(p[1]||'Người 1'),String(p[2]||'Người 2')];
+  return { room, items, hist, chores:readChores_(room), rem:readRem_(room), settings:{ month:String(p[0]), names:names.map(String) } };
 }
-function toRow_(it,room){ return [String(it.id),it.name||'',Math.max(0,+it.total||0),+it.payer||0,it.mode||'equal',Math.max(0,+it.val||0),it.date||'',it.note||'',room,'']; }
+function toRow_(it,room){
+  const p = +it.payer||0, pay = it.mode==='pay';
+  const recv = pay ? (it.recv==null?1-p:+it.recv) : (it.recv==null?'':+it.recv);
+  const to = Array.isArray(it.to)&&it.to.length ? it.to : [p,pay?recv:1-p];
+  return [String(it.id),it.name||'',Math.max(0,+it.total||0),p,it.mode||'equal',Math.max(0,+it.val||0),it.date||'',it.note||'',room,'',JSON.stringify(to.map(x=>Math.max(0,+x||0))),recv===''?'':Math.max(0,+recv||0)];
+}
+function rowOf_(s,id,room){
+  const n=s.getLastRow(); if(n<2) return 0;
+  const v=s.getRange(1,1,n,Math.min(12,s.getLastColumn())).getValues();
+  for(let i=1;i<n;i++) if(String(v[i][0])===String(id)&&String(v[i][8])===room&&String(v[i][9]||'')==='') return i+1;
+  return 0;
+}
+function rowAny_(s,id,room){
+  const n=s.getLastRow(); if(n<2) return 0;
+  const v=s.getRange(1,1,n,Math.min(12,s.getLastColumn())).getValues();
+  for(let i=1;i<n;i++) if(String(v[i][0])===String(id)&&String(v[i][8])===room) return i+1;
+  return 0;
+}
+function hRow_(s,id,room){
+  const n=s.getLastRow(); if(n<2) return 0;
+  const v=s.getRange(1,1,n,s.getLastColumn()).getValues();
+  for(let i=1;i<n;i++) if(String(v[i][0])===String(id)&&String(v[i][8])===room) return i+1;
+  return 0;
+}
+function addItems_(room,items){
+  if(!items.length) return; const s=dat_();
+  s.getRange(s.getLastRow()+1,1,items.length,12).setValues(items.map(it=>toRow_(it,room)));
+}
 function rowOf_(s,id,room){
   const n=s.getLastRow(); if(n<2) return 0;
   const v=s.getRange(1,1,n,Math.min(10,s.getLastColumn())).getValues();
@@ -95,8 +180,8 @@ function doPost(e){
   try{
     let room = String(b.room||'').trim().toUpperCase(), note = null, invite = null, detail = null;
     if(b.op==='create'){
-      room = newCode_(); const nm = b.names||['Người 1','Người 2'];
-      rom_().appendRow([room,String(b.month||''),nm[0],nm[1],new Date()]);
+      room = newCode_(); const nm = Array.isArray(b.names)&&b.names.length>=2 ? b.names : ['Người 1','Người 2'];
+      rom_().appendRow([room,String(b.month||''),String(nm[0]),String(nm[1]),new Date(),JSON.stringify(nm.map(String))]);
       addItems_(room,b.items||[]);
     } else if(b.op==='join'){
       // Mã mời 6 số: sống 15 phút, đổi lấy mã phòng thật. Giới hạn 30 lần sai/phút cho toàn hệ thống.
@@ -112,10 +197,15 @@ function doPost(e){
         const row=rowOf_(s,b.item.id,room);
         if(!row&&rowAny_(s,b.item.id,room)) return out_({error:'Khoản này đã thuộc kỳ đã chốt nên không sửa được'});
         const v=toRow_(b.item,room);
-        if(row) s.getRange(row,1,1,10).setValues([v]); else s.appendRow(v);
+        if(row) s.getRange(row,1,1,12).setValues([v]); else s.appendRow(v);
         const nm=names_(room), pi=+b.item.payer||0;
-        note = b.item.mode==='pay' ? ['Đã trả tiền', nm[pi]+' đã chuyển '+money_(b.item.total)+' cho '+nm[1-pi]]
-          : [row?'Sửa khoản chi':'Khoản mới', nm[pi]+' chi '+money_(b.item.total)+' - '+(b.item.name||'')];
+        if(b.item.mode==='pay'){
+          const ri = b.item.recv==null ? 1-pi : +b.item.recv;
+          note = ['Đã trả tiền', nm[pi]+' đã chuyển '+money_(b.item.total)+' cho '+nm[ri]];
+        } else {
+          const who = sharesOf_(b.item,nm.length).map((a,i)=>a>0?nm[i]+' '+money_(a):null).filter(Boolean).join(', ');
+          note = [row?'Sửa khoản chi':'Khoản mới', nm[pi]+' chi '+money_(b.item.total)+(who?' · '+who:'')+' - '+(b.item.name||'')];
+        }
       } else if(b.op==='del'){
         const row=rowOf_(s,b.id,room);
         if(row){ const o=s.getRange(row,1,1,9).getValues()[0]; s.deleteRow(row); note=['Xoá khoản chi',String(o[1])+' ('+money_(o[2])+')']; }
@@ -126,39 +216,49 @@ function doPost(e){
         for(let i=d.length-1;i>=1;i--) if(String(d[i][8])===room&&String(d[i][9]||'')==='') s.deleteRow(i+1);
         addItems_(room,b.items||[]); setSet_(room,b.settings);
       } else if(b.op==='close'){
-        const d=s.getDataRange().getValues(), idx=[], o=[0,0]; let total=0;
+        const d=s.getDataRange().getValues(), idx=[], items=[]; let total=0;
         for(let i=1;i<d.length;i++) if(String(d[i][8])===room&&String(d[i][9]||'')===''&&d[i][0]!==''){
-          idx.push(i); const it={total:+d[i][2],payer:+d[i][3],mode:String(d[i][4]),val:+d[i][5]};
-          o[1-it.payer]+=shareOf_(it); if(it.mode!=='pay') total+=it.total;
+          idx.push(i); const it=itemFromRow_(d[i]); items.push(it); if(it.mode!=='pay') total+=+it.total||0;
         }
         if(!idx.length) return out_({error:'Kỳ này chưa có khoản nào để chốt'});
-        const pid=String(Date.now()), nm=names_(room), net=o[1]-o[0], today=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd');
+        const pid=String(Date.now()), nm=names_(room), bal=balancesOf_(items,nm.length), cmds=settle_(bal), today=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd');
         const label=String(b.label||'').trim()||('Kỳ '+today);
         s.getRange(1,10).setValue('period'); s.getRange('J:J').setNumberFormat('@');
         const col=s.getRange(1,10,d.length,1).getValues(); idx.forEach(i=>{col[i][0]=pid;}); s.getRange(1,10,d.length,1).setValues(col);
-        his_().appendRow([room,pid,label,today,nm[0],nm[1],idx.length,total,o[0],o[1]]);
-        if(Math.abs(net)>=1) addItems_(room,[{id:Date.now()+1,name:'Nợ kỳ trước ('+label+')',total:Math.round(Math.abs(net)),payer:net>0?0:1,mode:'full',val:0,date:today,note:''}]);
-        note=['Đã chốt kỳ',label];
+        his_().appendRow([room,pid,label,today,nm[0],nm[1],idx.length,total,bal[0]||0,bal[1]||0,JSON.stringify(nm),JSON.stringify(bal)]);
+        if(cmds.length) addItems_(room,cmds.map((c,i)=>carryItem_(c,label,today,i)));
+        note=['Đã chốt kỳ',label+' · '+cmds.length+' lệnh nợ'];
       } else if(b.op==='periodItems'){
         const pid=String(b.pid||'');
-        detail={pid, items:s.getDataRange().getValues().slice(1).filter(r=>r[0]!==''&&String(r[8])===room&&pid&&String(r[9]||'')===pid)
-          .map(r=>({name:String(r[1]),total:Number(r[2]),payer:Number(r[3]),mode:String(r[4]),date:day_(r[6]),note:String(r[7])}))};
+        detail={pid, items:s.getDataRange().getValues().slice(1).filter(r=>r[0]!==''&&String(r[8])===room&&pid&&String(r[9]||'')===pid).map(itemFromRow_)};
       } else if(b.op==='choreSave'){
         const cs=chr_(), c=b.chore, row=chRow_(cs,c.id,room), f=p=>Utilities.formatDate(new Date(),TZ,p);
         const base=[String(c.id),c.title||'',+c.every||1,String(c.start),+c.who0||0,String(c.time||'07:00'),+c.notify?1:0];
-        if(row) cs.getRange(row,1,1,7).setValues([base]);
-        else cs.appendRow(base.concat([(String(c.time||'07:00')<=f('HH:mm'))?f('yyyy-MM-dd'):'','','',0,0,room]));
+        const cnt=Array.isArray(c.cnt)?c.cnt:[+c.cnt0||0,+c.cnt1||0];
+        if(row){ cs.getRange(row,1,1,7).setValues([base]); cs.getRange(row,14,1,1).setValue(JSON.stringify(cnt)); }
+        else cs.appendRow(base.concat([(String(c.time||'07:00')<=f('HH:mm'))?f('yyyy-MM-dd'):'','','',0,0,room,JSON.stringify(cnt)]));
       } else if(b.op==='choreDel'){
         const cs=chr_(), row=chRow_(cs,b.id,room); if(row) cs.deleteRow(row);
       } else if(b.op==='choreSwap'){
-        const cs=chr_(), row=chRow_(cs,b.id,room); if(row){ const cell=cs.getRange(row,5); cell.setValue(1-(+cell.getValue()||0)); cs.getRange(row,9,1,2).setValues([['','']]); }
+        const cs=chr_(), row=chRow_(cs,b.id,room);
+        if(row){
+          const cell=cs.getRange(row,5), w = b.who==null ? 1-(+cell.getValue()||0) : Math.max(0,+b.who||0);
+          cell.setValue(w); cs.getRange(row,9,1,2).setValues([['','']]);
+        }
       } else if(b.op==='choreDone'){
         const cs=chr_(), row=chRow_(cs,b.id,room);
         if(row){
-          const v=cs.getRange(row,1,1,13).getValues()[0], key=String(b.key||''), by=+b.by, cnt=[+v[10]||0,+v[11]||0], pk=day_(v[8]), pb=v[9]===''?-1:+v[9];
-          if(pk&&pk===key&&pb>=0) cnt[pb]=Math.max(0,cnt[pb]-1);
-          if(by>=0){ cs.getRange(row,9,1,4).setValues([[key,by,cnt[0]+(by===0?1:0),cnt[1]+(by===1?1:0)]]); note=['Đã xong việc nhà',names_(room)[by]+' đã làm: '+String(v[1])]; }
-          else cs.getRange(row,9,1,4).setValues([['','',cnt[0],cnt[1]]]);
+          const nm=names_(room), v=cs.getRange(row,1,1,14).getValues()[0], key=String(b.key||''), by=+b.by;
+          let cnt=jsonVal_(v[13],null); if(!Array.isArray(cnt)) cnt=[+v[10]||0,+v[11]||0];
+          cnt=Array.from({length:nm.length},(_,i)=>Math.max(0,+cnt[i]||0));
+          const pk=day_(v[8]), pb=v[9]===''?-1:+v[9];
+          if(pk&&pk===key&&pb>=0&&pb<cnt.length) cnt[pb]=Math.max(0,cnt[pb]-1);
+          if(by>=0){
+            cnt[by]=(cnt[by]||0)+1;
+            cs.getRange(row,9,1,4).setValues([[key,by,cnt[0]||0,cnt[1]||0]]);
+            note=['Đã xong việc nhà',nm[by]+' đã làm: '+String(v[1])];
+          } else cs.getRange(row,9,1,4).setValues([['','',cnt[0]||0,cnt[1]||0]]);
+          cs.getRange(row,14,1,1).setValue(JSON.stringify(cnt));
         }
       } else if(b.op==='remSave'){
         const f=p=>Utilities.formatDate(new Date(),TZ,p), r=b.rem;
@@ -194,7 +294,7 @@ function doPost(e){
 // ---------- Thông báo đẩy (Firebase) - cần Script property "SA" ----------
 function saveToken_(room,dev,token){
   const s=tok_(), d=s.getDataRange().getValues();
-  for(let i=1;i<d.length;i++) if(d[i][0]===dev||d[i][1]===token){ s.getRange(i+1,1,1,4).setValues([[dev,token,new Date(),room]]); return; }
+  for(let i=1;i<d.length;i++) if((String(d[i][0])===String(dev)||String(d[i][1])===String(token))&&String(d[i][3])===room){ s.getRange(i+1,1,1,4).setValues([[dev,token,new Date(),room]]); return; }
   s.appendRow([dev,token,new Date(),room]);
 }
 function dropTokens_(room,dev){
@@ -235,19 +335,17 @@ function readRem_(room){
     .map(r=>({id:Number(r[0]),title:String(r[1]),type:String(r[2]),val:day_(r[3]),time:tm_(r[4]),bal:+r[5]||0,on:+r[6]||0}));
 }
 function balText_(room){
-  const d=read_(room), n=d.settings.names, o=[0,0];
-  d.items.forEach(it=>{ o[1-it.payer]+=shareOf_(it); });
-  const net=o[1]-o[0];
-  if(Math.abs(net)<1) return 'Hiện không ai nợ ai';
-  return n[net>0?1:0]+' cần chuyển cho '+n[net>0?0:1]+' '+money_(Math.abs(net));
+  const d=read_(room), n=d.settings.names, cs=settle_(balancesOf_(d.items,n.length));
+  if(!cs.length) return 'Hiện không ai nợ ai';
+  return cs.map(c=>n[c.from]+' cần chuyển cho '+n[c.to]+' '+money_(c.amount)).join('\n');
 }
 function kiemTraTrucNhat_(day,hm){
   const s=chr_(), d=s.getDataRange().getValues(); if(d.length<2) return;
   for(let i=1;i<d.length;i++){
     const r=d[i]; if(r[0]===''||+r[6]!==1||!roomRow_(r[12])) continue;
     if(day_(r[7])===day || tm_(r[5])>hm) continue;
-    const c=cyc_({every:r[2],start:day_(r[3]),who0:r[4]},day); if(c.start!==day) continue;
-    push_(String(r[12]),null,'Đến lượt '+names_(String(r[12]))[c.who]+' trực nhật',String(r[1]));
+    const room=String(r[12]), c=cyc_({every:r[2],start:day_(r[3]),who0:r[4]},day,names_(room)); if(c.start!==day) continue;
+    push_(room,null,'Đến lượt '+names_(room)[c.who]+' trực nhật',String(r[1]));
     s.getRange(i+1,8).setValue(day);
   }
 }
@@ -282,7 +380,8 @@ function chuyenDuLieuCu(){
   if(!c) throw new Error('Không thấy tab CaiDat');
   if(rom_().getLastRow()>1) throw new Error('Đã có phòng, không chuyển lại');
   const v=c.getRange('A1:B3').getValues(), code=newCode_();
-  rom_().appendRow([code,String(v[0][1]),String(v[1][1]||'Người 1'),String(v[2][1]||'Người 2'),new Date()]);
+  const old=[String(v[1][1]||'Người 1'),String(v[2][1]||'Người 2')];
+  rom_().appendRow([code,String(v[0][1]),old[0],old[1],new Date(),JSON.stringify(old)]);
   [['DuLieu',9],['NhacHen',9],['Tokens',4]].forEach(a=>{
     const s=ss.getSheetByName(a[0]); if(!s) return;
     s.getRange(1,a[1]).setValue('room');
