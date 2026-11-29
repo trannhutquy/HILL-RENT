@@ -158,6 +158,13 @@ button.g{background:var(--field);color:var(--ink);border:1px solid var(--line);b
 .x{min-height:34px;width:34px;padding:0;background:none;border:0;box-shadow:none;color:var(--mut);font-size:15px;border-radius:var(--r-sm)}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px}
 input:focus-visible,select:focus-visible{outline:0}
+.seg.mini{display:inline-flex;gap:6px}
+.seg.mini button{min-height:34px;padding:6px 12px;font-size:13px}
+.pcheck{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px}
+.pchip{display:inline-flex;align-items:center;gap:5px;margin:0!important;padding:5px 10px;border:1px solid var(--line);border-radius:var(--pill);background:var(--field);font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer}
+.pchip input{margin:0}
+.flows{display:flex;flex-direction:column;gap:6px;margin:10px 0 6px}
+.flow .fa{margin-left:auto;font-size:12.5px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ============ LISTS ============ */
 .it{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);
@@ -360,12 +367,15 @@ html.lock,html.lock body{overflow:hidden}
 </section>
 
 <section class="v" id="v-cai">
-<div class="card"><b>Kỳ và tên</b><span class="card-sub">Đặt tên kỳ và hai người trong phòng.</span>
+<div class="card"><b>Kỳ và tên</b><span class="card-sub">Đặt tên kỳ và 2 hoặc 3 người trong phòng. Mọi máy cần cập nhật bản mới trước khi đổi tên.</span>
 <div class="row">
 <div><label>Tháng / kỳ</label><input id="month"></div>
 <div><label>Người 1</label><input id="n0"></div>
 <div><label>Người 2</label><input id="n1"></div>
-</div></div>
+<div id="n2w" hidden><label>Người 3</label><input id="n2"></div>
+</div>
+<div class="row" style="margin-top:10px"><button class="g btn-s" id="nadd">Thêm người thứ 3</button><button class="g btn-s" id="ndel" hidden>Bỏ người thứ 3</button></div>
+<div class="hint" id="nhint"></div></div>
 <div class="card" id="cfg"><b>Phòng</b><span class="card-sub">Giữ mã phòng để vào lại trên máy khác.</span>
 <div id="roomOn" hidden>
 <div class="hint">Mã phòng — bấm để sao chép và gửi cho người cùng trọ:</div><div id="rc" title="Bấm để sao chép" class="codebox" style="margin:4px 0 10px"></div><div class="hint">Hoặc bấm Mời để lấy mã 6 số, hiệu lực 15 phút.</div>
@@ -397,9 +407,14 @@ html.lock,html.lock body{overflow:hidden}
 </div>
 <div class="row">
 <div><label>Ai chi?</label><select id="payer"></select></div>
+<div style="flex-basis:100%"><label id="plabel">Chia cho ai</label>
+<div class="seg mini" style="margin-bottom:8px"><button id="pt2" type="button">Chia 2</button><button id="pt3" type="button">Chia 3</button></div>
+<div id="pcheck" class="pcheck"></div>
+<div id="recvbox" hidden><label>Người nhận</label><select id="recv"></select></div>
+</div>
 <div style="flex-basis:100%"><label>Cách chia</label>
-<div id="modes" class="seg"><button data-m="equal">Chia đều</button><button data-m="pct">Theo %</button><button data-m="fixed">Số cụ thể</button><button data-m="full">Người kia trả hết</button><button data-m="none">Tự chịu</button></div>
-<select id="mode" hidden><option value="equal">Chia đều 50/50</option><option value="pct">Theo %</option><option value="fixed">Số cụ thể</option><option value="full">Người kia trả hết</option><option value="none">Tự chịu</option></select></div>
+<div id="modes" class="seg"><button data-m="equal">Chia đều</button><button data-m="pct">Theo %</button><button data-m="fixed">Số cụ thể</button><button data-m="full">Người khác trả hết</button><button data-m="none">Tự chịu</button></div>
+<select id="mode" hidden><option value="equal">Chia đều</option><option value="pct">Theo %</option><option value="fixed">Số cụ thể</option><option value="full">Người khác trả hết</option><option value="none">Tự chịu</option></select></div>
 <div id="vbox" hidden><label id="vl">Giá trị</label><input id="val" type="number" inputmode="decimal" min="0"></div>
 <div><label>Ngày</label><input id="date" type="date"></div>
 </div>
@@ -531,13 +546,13 @@ function confetti(){if(calm()||!document.body.animate)return;const r=$('hero').g
  for(let i=0;i<20;i++){const e=document.createElement('i');e.className='cf';e.style.cssText='left:'+(r.left+r.width/2)+'px;top:'+(r.top+r.height/2)+'px;background:'+cs[i%5];document.body.appendChild(e);
   const a=Math.random()*Math.PI*2,d=90+Math.random()*170;
   e.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d+110)+'px) rotate('+(Math.random()*360-180)+'deg)',opacity:0}],{duration:850+Math.random()*450,easing:'cubic-bezier(.15,.7,.3,1)'}).onfinish=()=>e.remove()}}
-function heroAnim(amt,o){const hero=$('hero'),sb=hero.querySelectorAll('.stat b'),bi=hero.querySelector('.bar i'),tw=bi?parseFloat(bi.style.width)||0:0;
+function heroAnim(amt,bal){const sb=$('hero').querySelectorAll('.stat b');
  if(!calm()){
   const run=(el,a,b)=>{if(!el||a===b)return;const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/650),e=1-Math.pow(1-k,3);el.textContent=fmt(a+(b-a)*e);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
-  if(amt>=1)run($('hero').querySelector('.big'),lastAmt,amt);run(sb[0],lastO[0],o[0]);run(sb[1],lastO[1],o[1]);
-  if(bi){const w=bi.style.width;bi.style.width=lastW+'%';requestAnimationFrame(()=>requestAnimationFrame(()=>{bi.style.width=w}))}}
+  if(amt>=1)run($('hero').querySelector('.big'),lastAmt,amt);sb.forEach((el,i)=>run(el,Math.abs(lastO[i]||0),Math.abs(bal[i]||0)));}
+
  if(celebrate&&lastAmt>=1&&amt<1)confetti();
- celebrate=false;lastAmt=amt;lastO=o.slice();lastW=tw}
+ celebrate=false;lastAmt=amt;lastO=bal.slice()}
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 const delq=new Set();
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{$('mode').value=b.dataset.m;vis();preview();if(!$('vbox').hidden)$('val').focus()});
@@ -547,14 +562,18 @@ function openMini(title,html,okLabel,onOk){$('mt').textContent=title;$('mb').inn
  $('mok').onclick=()=>{if(onOk&&onOk()!==false)closeMini()};$('msheet').classList.add('on');lockUI()}
 function closeMini(){$('msheet').classList.remove('on');lockUI()}
 $('mx').onclick=closeMini;$('msheet').onclick=e=>{if(e.target===$('msheet'))closeMini()};
-function openPay(){const n=netInfo(),N=S.names;if(n.amt<1)return;
- openMini('Ghi đã chuyển tiền',`<p class="hint" style="font-size:14px;margin:6px 0">${esc(N[n.from])} chuyển cho ${esc(N[n.to])}. Số nợ hiện tại ${fmt(n.amt)}. Nhập nhiều hơn số nợ thì phần dư tính là bên kia nợ lại.</p><label>Số tiền đã chuyển (đ)</label><input id="pamt" type="number" inputmode="numeric" value="${Math.round(n.amt)}"><label>Ghi chú</label><input id="pnote" placeholder="VD: chuyển khoản">`,'Ghi nhận',()=>{
-  const amt=+$('pamt').value;if(!(amt>0)){$('pamt').focus();return false}
-  const it={id:Date.now(),name:'Thanh toán',total:amt,payer:n.from,mode:'pay',val:0,date:isoD(),note:$('pnote').value.trim()};
-  celebrate=true;S.items.push(it);save();render();sync('upsert',{item:it});toast('Đã ghi nhận '+fmt(amt))})}
-function openClose(){const n=netInfo(),N=S.names;if(!S.items.length){toast('Kỳ này chưa có khoản nào để chốt');return}
+function openPay(){const cs=settle(balances(S)),N=S.names;if(!cs.length)return;
+ $('recv').value=cs[0].to;
+ const opts=cs.map((c,i)=>`<option value="${i}">${esc(N[c.from])} → ${esc(N[c.to])} · ${fmt(c.amount)}</option>`).join('');
+ openMini('Ghi đã chuyển tiền',`<p class="hint" style="font-size:14px;margin:6px 0">Chọn lệnh chuyển tiền. Nhập nhiều hơn số nợ thì phần dư tính là bên kia nợ lại.</p><label>Chuyển từ người này</label><select id="psel">${opts}</select><label>Số tiền đã chuyển (đ)</label><input id="pamt" type="number" inputmode="numeric" value="${Math.round(cs[0].amount)}"><label>Ghi chú</label><input id="pnote" placeholder="VD: chuyển khoản">`,'Ghi nhận',()=>{
+  const c=cs[+$('psel').value]||cs[0],amt=+$('pamt').value;if(!(amt>0)){$('pamt').focus();return false}
+  const it={id:Date.now(),name:'Thanh toán',total:amt,payer:c.from,mode:'pay',val:0,date:isoD(),note:$('pnote').value.trim(),recv:c.to};
+  celebrate=true;S.items.push(it);save();render();sync('upsert',{item:it});toast('Đã ghi nhận '+fmt(amt))});
+ $('psel').onchange=()=>{$('pamt').value=cs[+$('psel').value].amount}}
+function openClose(){const cs=settle(balances(S)),N=S.names;if(!S.items.length){toast('Kỳ này chưa có khoản nào để chốt');return}
  const def='Kỳ '+(S.month||isoD().split('-').reverse().join('/'));
- openMini('Chốt kỳ',`<p class="hint" style="font-size:14px;margin:6px 0">Lưu ${S.items.length} khoản vào lịch sử và bắt đầu kỳ mới trống. ${n.amt>=1?'Số nợ chưa trả <b>'+fmt(n.amt)+'</b> ('+esc(N[n.from])+' → '+esc(N[n.to])+') sẽ được chuyển sang kỳ mới.':'Hai bên đã hoà vốn.'}</p><label>Tên kỳ</label><input id="clabel" value="${esc(def)}">`,'Chốt kỳ',()=>{
+ const debt=cs.length?cs.map(c=>'<b>'+esc(N[c.from])+' → '+esc(N[c.to])+' '+fmt(c.amount)+'</b>').join(', '):'Mọi người đã hoà vốn.';
+ openMini('Chốt kỳ',`<p class="hint" style="font-size:14px;margin:6px 0">Lưu ${S.items.length} khoản vào lịch sử và bắt đầu kỳ mới trống. Nợ chưa trả: ${debt}. Sẽ được chuyển sang kỳ mới.</p><label>Tên kỳ</label><input id="clabel" value="${esc(def)}">`,'Chốt kỳ',()=>{
   const label=$('clabel').value.trim()||def;sync('close',{label});toast('Đang chốt kỳ…')})}
 $('hero').onclick=e=>{if(e.target.id==='hpay')openPay();if(e.target.id==='hclose')openClose()};
 function renderHist(){const H=S.hist||[];$('hcard').hidden=!H.length;
@@ -598,16 +617,16 @@ $('cadd').onclick=()=>{const title=$('ct').value.trim();if(!title){$('ct').focus
  S.chores=(S.chores||[]).concat(c);save();render();$('ct').value='';sync('choreSave',{chore:c});toast('Đã thêm "'+title+'"')};
 let editing=null;
 const save=()=>{try{localStorage.setItem('ttt',JSON.stringify(S))}catch(e){}};
-function render(){
- const N=S.names,o=calc(),net=o[1]-o[0],from=net>0?1:0,to=1-from;
- const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),ini=i=>E((N[i]||'?').trim().split(' ').pop()[0]),tot=o[0]+o[1],p0=tot?o[0]/tot*100:50;
- $('hero').innerHTML=`<div class="hero-top"><span class="hk">Kỳ ${E(S.month||'-')} · ${S.items.length} khoản</span><span class="status-chip ${Math.abs(net)<1?'ok':'warn'}">${Math.abs(net)<1?'Đã hoà vốn':'Đang nợ'}</span></div>`+
- (Math.abs(net)<1?`<div class="sub">Hai bên đã cân bằng</div><div class="big">Hoà vốn</div>`:
- `<div class="sub">Cần chuyển</div><div class="big">${fmt(Math.abs(net))}</div><div class="flow"><span class="av">${ini(from)}</span><b>${E(N[from])}</b><i class="ar"></i><b>${E(N[to])}</b><span class="av">${ini(to)}</span></div>`)+
- `<div class="bar"><i style="width:${p0}%"></i></div><div class="split-row"><span>${E(N[0])} · ${p0.toFixed(0)}%</span><span>${(100-p0).toFixed(0)}% · ${E(N[1])}</span></div><div class="stat"><div><small>${E(N[0])} phải trả</small><b>${fmt(o[0])}</b></div><div><small>${E(N[1])} phải trả</small><b>${fmt(o[1])}</b></div></div><div class="hb">${Math.abs(net)>=1?'<button class="w1" id="hpay">Ghi đã chuyển</button>':''}<button id="hclose">Chốt kỳ</button></div>`;
- $('cnt').textContent=S.items.length+' khoản';
- if(!heroRevealed){heroRevealed=true;$('hero').classList.add('reveal')}
-  heroAnim(Math.abs(net),o);
+ function render(){
+  const N=S.names,bal=balances(S),cmds=settle(bal),due=cmds.reduce((s,c)=>s+c.amount,0);
+  const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),ini=i=>E((N[i]||'?').trim().split(' ').pop()[0]);
+  $('hero').innerHTML=`<div class="hero-top"><span class="hk">Kỳ ${E(S.month||'-')} · ${S.items.length} khoản</span><span class="status-chip ${due?'warn':'ok'}">${due?'Đang nợ':'Đã hoà vốn'}</span></div>`+
+  (due?`<div class="sub">Cần chuyển</div><div class="big">${fmt(due)}</div><div class="flows">${cmds.map(c=>`<div class="flow"><span class="av">${ini(c.from)}</span><b>${E(N[c.from])}</b><i class="ar"></i><b>${E(N[c.to])}</b><span class="av">${ini(c.to)}</span><span class="fa">${fmt(c.amount)}</span></div>`).join('')}</div>`:
+   `<div class="sub">Mọi người đã hoà vốn</div><div class="big">Hoà vốn</div>`)+
+  `<div class="stat">${N.map((n,i)=>`<div><small>${E(n)} · ${bal[i]>=0?'được nhận':'phải trả'}</small><b>${fmt(Math.abs(bal[i]))}</b></div>`).join('')}</div><div class="hb">${due?'<button class="w1" id="hpay">Ghi đã chuyển</button>':''}<button id="hclose">Chốt kỳ</button></div>`;
+  $('cnt').textContent=S.items.length+' khoản';
+  if(!heroRevealed){heroRevealed=true;$('hero').classList.add('reveal')}
+  heroAnim(due,bal);
  const pv=$('payer').value;$('payer').innerHTML=N.map((n,i)=>`<option value="${i}">${E(n)}</option>`).join('');
  $('payer').value=pv||0;
  const mt={equal:'Chia đều',pct:'Theo %',fixed:'Số cụ thể',full:'Chia hết',none:'Tự chịu',pay:'Thanh toán'};
@@ -623,20 +642,44 @@ function render(){
  $('list').innerHTML=html||(S.items.length?'<div class="empty"><b>Không tìm thấy khoản nào</b>Thử sửa từ khoá tìm kiếm.</div>':'<div class="empty"><b>Chưa có khoản chi nào</b>Bấm nút này để ghi khoản đầu tiên.<br><button class="btn-s" onclick="document.getElementById(\'fab\').click()">+ Thêm khoản chi</button></div>');
  L.forEach(it=>shown.add(it.id));
  $('cnt').textContent=q?L.length+'/'+S.items.length+' khoản':S.items.length+' khoản';
- recent();renderHist();rrender();renderChores();preview();renderStats()}
-function vis(){const m=$('mode').value;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m==m));$('vbox').hidden=!(m=='pct'||m=='fixed');$('vl').textContent=m=='pct'?'% người kia chịu':'Người kia chịu (đ)'}
-function cur(){return{name:$('name').value.trim(),total:+$('total').value||0,payer:+$('payer').value,mode:$('mode').value,val:+$('val').value||0,date:$('date').value,note:$('note').value.trim()}}
-function preview(){const c=cur();$('prev').textContent=c.total?`${fmt(c.total)} → ${S.names[1-c.payer]} nợ ${fmt(share(c))}`:''}
+ recent();renderHist();rrender();renderChores();renderNames();vis();preview();renderStats()}
+let pickTo=null;
+const defTo=p=>[...new Set([p,1-p])];
+function chosenTo(){const a=[...$('pcheck').querySelectorAll('input')].filter(b=>b.checked).map(b=>+b.dataset.i);return a.length?a:defTo(+$('payer').value)}
+function renderParticipants(){
+ const p=+$('payer').value||0,a=pickTo?pickTo.slice():defTo(p);
+ if(!a.includes(p))a.push(p);
+ $('pcheck').innerHTML=S.names.map((n,i)=>`<label class="pchip"><input type="checkbox" data-i="${i}"${a.includes(i)?' checked':''}> ${esc(n)}</label>`).join('');
+ $('pcheck').querySelectorAll('input').forEach(b=>b.onchange=()=>{pickTo=chosenTo();vis();preview()});
+ $('pt2').classList.toggle('on',a.length===2);$('pt3').classList.toggle('on',a.length>=S.names.length);
+}
+function vis(){
+ const m=$('mode').value,p=+$('payer').value||0,pay=m==='pay';
+ document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m==m));
+ $('vbox').hidden=!(m=='pct'||m=='fixed');$('vl').textContent=m=='pct'?'% mỗi người chịu':'Số cụ thể mỗi người';
+ ['plabel','pcheck','pt2','pt3'].forEach(i=>$(i).hidden=pay);$('recvbox').hidden=!pay;
+  const raw=$('recv').value,old=raw===''?-1:+raw;
+  $('recv').innerHTML=S.names.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
+  $('recv').value=String(old===p||old<0?1-p:old);
+  if(!pay)renderParticipants();
+}
+function cur(){const m=$('mode').value,p=+$('payer').value||0;
+ return{name:$('name').value.trim(),total:+$('total').value||0,payer:p,mode:m,val:+$('val').value||0,date:$('date').value,note:$('note').value.trim(),
+  to:m==='pay'?[p,+$('recv').value||1-p]:chosenTo(),recv:m==='pay'?(+$('recv').value||1-p):undefined}}
+function preview(){const c=cur();if(!c.total){$('prev').textContent='';return}
+ const sh=shares(c),parts=Object.keys(sh).map(j=>S.names[j]+' nợ '+fmt(sh[j]));
+ $('prev').textContent=fmt(c.total)+' → '+(parts.length?parts.join('; '):'không ai nợ')}
 function add(){const c=cur();if(!c.total){$('total').focus();$('prev').textContent='Nhập số tiền trước khi lưu';return}
  if(c.total<0||c.val<0){$('total').focus();toast('Số tiền không được âm');return}
  const msg=editing?'Đã lưu thay đổi':'Đã thêm "'+(c.name||'khoản chi')+'"';
  let it;if(editing){it=S.items.find(x=>x.id==editing);Object.assign(it,c)}else{it={id:Date.now(),...c};S.items.push(it)}
  sync('upsert',{item:it});
  $('payer').dataset.v=c.payer;clear();save();render();closeSheet();if(navigator.vibrate)navigator.vibrate(12);toast(msg)}
-function clear(){editing=null;['name','total','val','note'].forEach(i=>$(i).value='');$('mode').value='equal';$('save').textContent='Thêm';$('ft').textContent='Thêm khoản chi';$('cancel').hidden=true;$('quick').style.display='';$('quick').querySelectorAll('button').forEach(b=>b.classList.remove('on'));$('qhint').textContent='';vis()}
+function clear(){editing=null;pickTo=null;['name','total','val','note'].forEach(i=>$(i).value='');$('mode').value='equal';$('save').textContent='Thêm';$('ft').textContent='Thêm khoản chi';$('cancel').hidden=true;$('quick').style.display='';$('quick').querySelectorAll('button').forEach(b=>b.classList.remove('on'));$('qhint').textContent='';vis()}
 function edit(id){const it=S.items.find(x=>x.id==id);editing=id;
  $('name').value=it.name;$('total').value=it.total;$('mode').value=it.mode;$('val').value=it.val||'';$('date').value=it.date;$('note').value=it.note;
- $('payer').value=it.payer;$('quick').style.display='none';$('qhint').textContent='';vis();$('save').textContent='Lưu';$('ft').textContent='Sửa khoản chi';$('cancel').hidden=false;preview();openSheet()}
+ $('payer').value=it.payer;pickTo=it.to?it.to.slice():defTo(it.payer);if(it.mode==='pay')$('recv').value=it.recv==null?1-it.payer:it.recv;
+  $('quick').style.display='none';$('qhint').textContent='';vis();$('save').textContent='Lưu';$('ft').textContent='Sửa khoản chi';$('cancel').hidden=false;preview();openSheet()}
 function del(id){const el=document.querySelector('#list [data-id="'+id+'"]');
  if(el&&!calm()){el.style.maxHeight=el.offsetHeight+'px';void el.offsetHeight;el.classList.add('out');setTimeout(()=>delNow(id),220)}else delNow(id)}
 function delNow(id){const it=S.items.find(x=>x.id==id);if(!it)return;
@@ -644,10 +687,17 @@ function delNow(id){const it=S.items.find(x=>x.id==id);if(!it)return;
  const t=setTimeout(()=>{delq.delete(String(id));sync('del',{id})},6000);
  toast('Đã xoá "'+(it.name||'khoản chi')+'"',{label:'Hoàn tác',fn:()=>{clearTimeout(t);delq.delete(String(id));S.items.push(it);shown.delete(it.id);save();render()}})}
 $('save').onclick=add;$('cancel').onclick=()=>{clear();render();closeSheet()};
-['name','total','payer','mode','val','date','note'].forEach(i=>$(i).addEventListener('input',()=>{vis();preview()}));
-$('month').value=S.month;$('n0').value=S.names[0];$('n1').value=S.names[1];
+['name','total','payer','mode','val','date','note','recv'].forEach(i=>$(i).addEventListener('input',()=>{vis();preview()}));
+$('pt2').onclick=()=>{const p=+$('payer').value||0;pickTo=[p,(p+1)%S.names.length];vis();preview()};
+$('pt3').onclick=()=>{pickTo=S.names.map((_,i)=>i);vis();preview()};
+function renderNames(){const has3=S.names.length>2;$('n2w').hidden=!has3;if(has3)$('n2').value=S.names[2];
+ $('nadd').hidden=has3;$('ndel').hidden=!has3;$('nhint').textContent=has3?'Đổi tên cần tất cả máy cùng bản.':'Có thể thêm người thứ 3.'}
+function canDropThird(){return !S.items.some(it=>it.payer===2||(it.to||[]).includes(2)||it.recv===2)&&!(S.chores||[]).some(c=>c.who0===2||(c.cnt&&c.cnt[2]>0)||c.doneBy===2)}
+$('nadd').onclick=()=>{if(S.names.length>=3)return;S.names.push('Người 3');migrate(S);save();renderNames();render();pushSet();toast('Đã thêm người thứ 3')};
+$('ndel').onclick=()=>{if(S.names.length<3)return;if(!canDropThird()){$('nhint').textContent='Không bỏ được: kỳ này có khoản hoặc trực nhật dùng người thứ 3.';return}S.names.pop();migrate(S);save();renderNames();render();pushSet();toast('Đã bỏ người thứ 3')};
+$('month').value=S.month;$('n0').value=S.names[0];$('n1').value=S.names[1];renderNames();
 $('month').oninput=e=>{S.month=e.target.value;save();render();pushSet()};
-['n0','n1'].forEach((id,i)=>$(id).oninput=e=>{S.names[i]=e.target.value||('Người '+(i+1));save();pushSet();const p=$('payer').value;render();$('payer').value=p});
+['n0','n1','n2'].forEach((id,i)=>{const el=$(id);if(el)el.oninput=e=>{S.names[i]=e.target.value||('Người '+(i+1));save();pushSet();const p=$('payer').value;render();$('payer').value=p}});
 $('reset').onclick=()=>{if(confirm('Xoá toàn bộ khoản chi?')){S.items=[];save();clear();render();sync('bulk',{items:[],settings:{month:S.month,names:S.names}})}};
 
 // ---- Nhập nhanh khoản định kỳ ----
@@ -658,7 +708,7 @@ function quickFill(name){
  const L=S.items.filter(x=>x.mode!=='pay'&&norm(x.name).trim()===norm(name)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||b.id-a.id);
  const last=L[0];$('name').value=name;if(!$('date').value)$('date').value=isoD();
  if(last){
-  $('payer').value=last.payer;$('mode').value=last.mode;$('val').value=last.val||'';$('total').value=Math.round(+last.total||0);
+  $('payer').value=last.payer;pickTo=last.to?last.to.slice():defTo(last.payer);if(last.mode==='pay')$('recv').value=last.recv==null?1-last.payer:last.recv;$('mode').value=last.mode;$('val').value=last.val||'';$('total').value=Math.round(+last.total||0);
   const avg=L.slice(0,3).reduce((s,x)=>s+(+x.total||0),0)/Math.min(3,L.length);
   const how={equal:'chia đều',pct:'theo % '+last.val,fixed:'cố định '+fmt(last.val),full:'người kia trả hết',none:'tự chịu'}[last.mode]||'';
   $('qhint').textContent='Lần trước '+fmt(last.total)+(how?' · '+how:'')+(L.length>1?' · TB 3 lần '+fmt(avg):'')+' — sửa số tiền nếu khác';
