@@ -52,7 +52,7 @@ Quyết định: **cách 1**. Không tính lại quá khứ (câu trả lời c�
 - Item mới: `{id, name, total, payer, mode, val, date, note, to, recv}`.
   - `to`: mảng index người **chịu phần**. Khoản chi thường có chứa `payer` (người trả tự chịu phần của mình); khoản nợ mang sang thì không chứa `payer`. `shares()` luôn bỏ qua index `payer`.
   - `recv`: index người nhận, **chỉ dùng cho** `mode:'pay'`.
-- Tương thích cũ: item không có `to` → `to = [1 - payer]`; item `pay` không có `recv` → `recv = 1 - payer`. Kết quả tính toán phải **y hệt hiện tại** cho dữ liệu 2 người.
+- Tương thích cũ: item không có `to` → `to = [payer, 1 - payer]` (**phải gồm cả `payer`** để `k = 2`; nếu chỉ lấy `1 - payer` thì `equal` sẽ thu full `total` thay vì `total / 2`); item `pay` không có `recv` → `recv = 1 - payer`. Kết quả tính toán phải **y hệt hiện tại** cho dữ liệu 2 người.
 - `S.schema = 2`; state cũ không có field này coi là `1`. Hàm `migrate()` chạy ngay trước `render()` đầu tiên và sau mỗi `apply()`: chuẩn hoá `names`, `to`, `recv`, `cnt`, `schema`. Không ghi đè `tttq`.
 
 ### 5.2 Công thức (quyết định của người thiết kế, có thể sửa khi duyệt)
