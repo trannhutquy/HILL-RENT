@@ -851,7 +851,7 @@ async function pull(){
   const old=S.items,seen=lg('tttsynced');apply(r);if(seen){const m=diff(old,r.items);if(m)notify(m)}ls('tttsynced','1');st('Đã đồng bộ')}catch(e){st('Mất kết nối: '+e.message)}
  finally{pulling=false}}
 const lg=k=>{try{return localStorage.getItem(k)}catch(e){}},ls=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const sig=x=>[x.name,x.total,x.payer,x.mode,x.val,x.date,x.note,JSON.stringify(x.to||[]),x.recv||''].join('|');
+const sig=x=>[x.name,x.total,x.payer,x.mode,x.val,x.date,x.note,JSON.stringify(x.to||[]),x.recv==null?'':x.recv].join('|');
 function diff(a,b){const m=new Map(a.map(x=>[String(x.id),sig(x)])),ids=new Set(b.map(x=>String(x.id)));
  const add=b.filter(x=>!m.has(String(x.id))),chg=b.filter(x=>m.has(String(x.id))&&m.get(String(x.id))!==sig(x)),del=a.filter(x=>!ids.has(String(x.id))).length;
  return [add.length&&'Khoản mới: '+add.slice(0,2).map(x=>x.name+' '+fmt(x.total)).join(', ')+(add.length>2?' và '+(add.length-2)+' khoản khác':''),chg.length&&'Sửa '+chg.length+' khoản',del&&'Xoá '+del+' khoản'].filter(Boolean).join('. ')}
