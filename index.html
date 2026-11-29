@@ -349,7 +349,7 @@ html.lock,html.lock body{overflow:hidden}
 </div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--ink)"><input id="cnf" type="checkbox" checked style="width:auto;padding:0"> Nhắc khi tới lượt</label>
 <button id="cadd" style="margin-top:10px">Thêm việc</button>
-<div class="hint">Hai người luân phiên nhau theo chu kỳ. Khi đến lượt, thông báo gửi tới cả hai máy kèm tên người trực.</div></div>
+<div class="hint">Mọi người luân phiên nhau theo chu kỳ. Khi đến lượt, thông báo gửi tới các máy trong phòng kèm tên người trực.</div></div>
 </section>
 
 <section class="v" id="v-nhac">
@@ -363,7 +363,7 @@ html.lock,html.lock body{overflow:hidden}
 </div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--ink)"><input id="rbal" type="checkbox" style="width:auto;padding:0"> Kèm số tiền cần chuyển</label>
 <button id="radd" style="margin-top:10px">Thêm nhắc hẹn</button>
-<div class="hint">Nhắc hẹn gửi tới cả hai máy qua thông báo đẩy, sai lệch tối đa khoảng 10 phút. Cần bật thông báo trên từng máy.</div></div>
+<div class="hint">Nhắc hẹn gửi tới các máy trong phòng qua thông báo đẩy, sai lệch tối đa khoảng 10 phút. Cần bật thông báo trên từng máy.</div></div>
 </section>
 
 <section class="v" id="v-cai">
@@ -463,21 +463,22 @@ function migrate(st){
 function participants(it,names){const N=(names||S.names||[]).length,p=+it.payer||0;
  const to=Array.isArray(it.to)&&it.to.length?it.to:[p,1-p];
  return [...new Set(to.map(x=>Math.max(0,Math.min(N-1,+x||0))))]}
-function shares(it){
+function shares(it,names){
  const t=Math.max(0,+it.total||0),v=+it.val||0,p=+it.payer||0,r={};
  if(it.mode==='pay')return r;
- const P=participants(it,S.names),k=P.length;if(!k)return r;
+ const P=participants(it,names||S.names),k=P.length;if(!k)return r;
  const each=it.mode==='equal'?t/k:it.mode==='pct'?t*Math.max(0,Math.min(v,100))/100:it.mode==='fixed'?Math.max(0,Math.min(v,t)):it.mode==='full'?t/Math.max(1,k-1):0;
  P.forEach(j=>{if(j!==p&&each>0)r[j]=(r[j]||0)+each});return r
 }
 function share(it){if(it.mode==='pay')return Math.max(0,+it.total||0);const v=Object.values(shares(it));return v.length?v[0]:0}
-function balances(st){
- const n=(st.names||[]).length,bal=Array(n).fill(0);
- (st.items||[]).forEach(it=>{const t=Math.max(0,+it.total||0),p=+it.payer||0;
+function balancesOf(items,names){
+ const n=(names||[]).length,bal=Array(n).fill(0);
+ (items||[]).forEach(it=>{const t=Math.max(0,+it.total||0),p=+it.payer||0;
   if(it.mode==='pay'){const r=it.recv==null?1-p:+it.recv;if(r>=0&&r<n){bal[p]+=t;bal[r]-=t}return}
-  const sh=shares(it);Object.keys(sh).forEach(j=>{bal[p]+=sh[j];bal[+j]-=sh[j]})});
+  const sh=shares(it,names);Object.keys(sh).forEach(j=>{bal[p]+=sh[j];bal[+j]-=sh[j]})});
  return bal.map(x=>Math.round(x))
 }
+function balances(st){return balancesOf(st.items,st.names)}
 function settle(bal){
  const debt=[],credit=[];(bal||[]).forEach((v,i)=>{const x=Math.round(+v||0);if(x<=-1)debt.push({i,a:-x});else if(x>=1)credit.push({i,a:x})});
  debt.sort((a,b)=>b.a-a.a);credit.sort((a,b)=>b.a-a.a);
@@ -524,6 +525,11 @@ $('radd').onclick=()=>{const t=$('rty').value,v=t=='once'?$('rvd').value:$('rvm'
  const r={id:Date.now(),title:ti,type:t,val:v,time:$('rtm').value||'08:00',bal:$('rbal').checked?1:0,on:1};
  S.rem=(S.rem||[]).concat(r);rrender();$('rt').value='';sync('remSave',{rem:r})};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const debtText=(it,names)=>{const sh=shares(it,names),N=names||S.names;return Object.keys(sh).map(j=>N[j]+' nợ '+fmt(sh[j])).join(', ')};
+const shareFor=(it,names)=>it.mode==='pay'?Math.max(0,+it.total||0):(v=>v.length?Math.round(v[0]):0)(Object.values(shares(it,names)));
+const recvOf=(it,names)=>it.mode==='pay'?(names||S.names)[it.recv==null?1-it.payer:it.recv]:'';
+const colorOf=it=>it.mode==='pay'?'var(--mint)':['var(--a)','var(--b)','var(--amber)'][(+it.payer||0)%3];
+const histBal=x=>Array.isArray(x.bal)?x.bal:Array.isArray(x.o)&&x.o.length===2?[(+x.o[1]||0)-(+x.o[0]||0),(+x.o[0]||0)-(+x.o[1]||0)]:[0,0];
 function go(t){document.body.dataset.tab=t;document.querySelectorAll('.v').forEach(v=>v.classList.toggle('on',v.id=='v-'+t));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$('nav').style.setProperty('--i',['home','chi','truc','nhac','cai'].indexOf(t));if(t==='cai')checkVer(true);scrollTo(0,0)}
 document.body.dataset.tab='home';
@@ -535,7 +541,7 @@ function closeSheet(){$('sheet').classList.remove('on');lockUI();if(editing){cle
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet()};$('close').onclick=closeSheet;
 $('fab').onclick=()=>{clear();const d=new Date();$('date').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');preview();openSheet()};
 function recent(){const N=S.names;
- $('recent').innerHTML=S.items.slice(-4).reverse().map(it=>`<div class="it" style="--c:${it.mode=='pay'?'var(--mint)':it.payer?'var(--b)':'var(--a)'}"><span class="dot">${esc((N[it.payer]||'?').trim().split(' ').pop()[0])}</span><div class="m"><b>${esc(it.name||'(chưa đặt tên)')}</b><span>${it.mode=='pay'?esc(N[it.payer])+' → '+esc(N[1-it.payer]):esc(N[it.payer])+' chi'}</span></div><div class="amt">${fmt(it.total)}<span>${it.mode=='pay'?'đã chuyển':esc(N[1-it.payer])+' nợ '+fmt(share(it))}</span></div></div>`).join('')||'<div class="hint">Chưa có khoản nào — bấm + để bắt đầu.</div>'}
+ $('recent').innerHTML=S.items.slice(-4).reverse().map(it=>`<div class="it" style="--c:${colorOf(it)}"><span class="dot">${esc((N[it.payer]||'?').trim().split(' ').pop()[0])}</span><div class="m"><b>${esc(it.name||'(chưa đặt tên)')}</b><span>${it.mode=='pay'?esc(N[it.payer])+' → '+esc(recvOf(it,N)):esc(N[it.payer])+' chi'}</span></div><div class="amt">${fmt(it.total)}<span>${it.mode=='pay'?'đã chuyển':esc(debtText(it,N))||'không ai nợ'}</span></div></div>`).join('')||'<div class="hint">Chưa có khoản nào — bấm + để bắt đầu.</div>'}
 const lockUI=()=>document.documentElement.classList.toggle('lock',$('sheet').classList.contains('on')||$('msheet').classList.contains('on')||!$('gate').hidden);
 const vv=window.visualViewport;
 function fitSheets(){if(!vv)return;const s=document.documentElement.style;s.setProperty('--vh',vv.height+'px');s.setProperty('--vt',vv.offsetTop+'px')}
@@ -577,43 +583,47 @@ function openClose(){const cs=settle(balances(S)),N=S.names;if(!S.items.length){
   const label=$('clabel').value.trim()||def;sync('close',{label});toast('Đang chốt kỳ…')})}
 $('hero').onclick=e=>{if(e.target.id==='hpay')openPay();if(e.target.id==='hclose')openClose()};
 function renderHist(){const H=S.hist||[];$('hcard').hidden=!H.length;
- $('hlist').innerHTML=H.map(x=>{const net=x.o[1]-x.o[0],t=Math.abs(net)<1?'Hoà vốn':esc(x.names[net>0?1:0])+' → '+esc(x.names[net>0?0:1])+' '+fmt(Math.abs(net));
+ $('hlist').innerHTML=H.map(x=>{const cs=settle(histBal(x)),t=cs.length?cs.slice(0,2).map(c=>esc(x.names[c.from])+' → '+esc(x.names[c.to])+' '+fmt(c.amount)).join(', ')+(cs.length>2?' +'+(cs.length-2):''):'Hoà vốn';
   return `<div class="it" style="--c:var(--a)"><div class="m" style="cursor:pointer" onclick="viewHist('${x.pid}')"><b>${esc(x.label)}</b><span>Chốt ${x.closed.split('-').reverse().join('/')} · ${x.count} khoản</span></div><div class="amt">${fmt(x.total)}<span>${t}</span></div></div>`}).join('')}
 async function viewHist(pid){const x=(S.hist||[]).find(h=>h.pid===pid);if(!x)return;
  openMini(x.label,'<div class="hint">Đang tải…</div>',null,null);
  try{const r=await call('periodItems',{pid});if(r.error)throw new Error(r.error);
   const its=r.detail.items;
-  $('mb').innerHTML=(its.map(it=>`<div class="it" style="--c:${it.mode=='pay'?'var(--mint)':it.payer?'var(--b)':'var(--a)'}"><div class="m" style="cursor:default"><b>${esc(it.name||'(chưa đặt tên)')}</b><span>${it.mode=='pay'?esc(x.names[it.payer])+' → '+esc(x.names[1-it.payer]):esc(x.names[it.payer])+' chi'}${it.date?' · '+it.date.split('-').reverse().join('/'):''}</span></div><div class="amt">${fmt(it.total)}<span>${it.mode=='pay'?'đã chuyển':''}</span></div></div>`).join('')||'<div class="hint">Không có dữ liệu.</div>')+
+   $('mb').innerHTML=(its.map(it=>`<div class="it" style="--c:${colorOf(it)}"><div class="m" style="cursor:default"><b>${esc(it.name||'(chưa đặt tên)')}</b><span>${it.mode=='pay'?esc(x.names[it.payer])+' → '+esc(recvOf(it,x.names)):esc(x.names[it.payer])+' chi'}${it.date?' · '+it.date.split('-').reverse().join('/'):''}</span></div><div class="amt">${fmt(it.total)}<span>${it.mode=='pay'?'đã chuyển':esc(debtText(it,x.names))}</span></div></div>`).join('')||'<div class="hint">Không có dữ liệu.</div>')+
   '<div class="row" style="margin-top:10px"><button id="hs1">Chia sẻ</button><button class="g" id="hs2">Sao chép CSV</button></div>';
-  $('hs1').onclick=()=>shareText(periodText(x.label,x.names,its,x.o));
+  $('hs1').onclick=()=>shareText(periodText(x.label,x.names,its,histBal(x)));
   $('hs2').onclick=()=>copyText(csvText(its,x.names),'Đã sao chép CSV');
  }
  catch(e){$('mb').innerHTML='<div class="hint">'+esc(e.message)+'</div>'}}
 const dn=s=>{const p=s.split('-');return Date.UTC(+p[0],+p[1]-1,+p[2])/864e5};
 const dstr=n=>new Date(n*864e5).toISOString().slice(0,10);
 const dmy=s=>s.split('-').reverse().join('/');
-function cyc(c,today){const L=+c.every||1,a=dn(c.start),k=Math.floor((dn(today)-a)/L);return{k,start:dstr(a+k*L),next:dstr(a+(k+1)*L),who:(((+c.who0+k)%2)+2)%2}}
+function cyc(c,today,names){const n=(names||S.names).length,L=+c.every||1,a=dn(c.start),k=Math.floor((dn(today)-a)/L);return{k,start:dstr(a+k*L),next:dstr(a+(k+1)*L),who:((((+c.who0||0)+k)%n)+n)%n}}
 function renderChores(){const N=S.names,L=S.chores||[],today=isoD(),ini=i=>esc((N[i]||'?').trim().split(' ').pop()[0]);
  const keep=$('cwho').value;$('cwho').innerHTML=N.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');$('cwho').value=keep||'0';
  $('tcnt').textContent=L.length?L.length+' việc':'';$('tcard').hidden=!L.length;
- const rows=L.map(c=>{const y=cyc(c,today);return{c,y,done:c.doneKey===y.start&&c.doneBy>=0,nx:(y.who+1)%2,per:c.every==1?'hôm nay':c.every==7?'tuần này':'2 tuần này'}});
- $('clist').innerHTML=rows.map(({c,y,done,nx,per})=>`<div class="cw"><div class="it" style="--c:${y.who?'var(--b)':'var(--a)'}"><span class="dot chore-face">${ini(y.who)}</span>
- <div class="m" style="cursor:default"><b>${esc(c.title)}</b><span><span class="cycle-tag">Đến lượt ${esc(N[y.who])} ${per}</span> · lượt kế ${dmy(y.next)}: ${esc(N[nx])}</span><span class="cst">Đã làm: ${esc(N[0])} ${c.cnt[0]} · ${esc(N[1])} ${c.cnt[1]}</span></div>
+  const rows=L.map(c=>{const y=cyc(c,today,N);return{c,y,done:c.doneKey===y.start&&c.doneBy>=0,nx:(y.who+1)%N.length,per:c.every==1?'hôm nay':c.every==7?'tuần này':'2 tuần này'}});
+ $('clist').innerHTML=rows.map(({c,y,done,nx,per})=>`<div class="cw"><div class="it" style="--c:${['var(--a)','var(--b)','var(--amber)'][y.who%3]}"><span class="dot chore-face">${ini(y.who)}</span>
+ <div class="m" style="cursor:default"><b>${esc(c.title)}</b><span><span class="cycle-tag">Đến lượt ${esc(N[y.who])} ${per}</span> · lượt kế ${dmy(y.next)}: ${esc(N[nx])}</span><span class="cst">Đã làm: ${N.map((n,i)=>esc(n)+' '+(c.cnt[i]||0)).join(' · ')}</span></div>
  <button class="${done?'g':''}" onclick="choreDone(${c.id},${done?-1:y.who},'${y.start}')">${done?'Đã xong':'Xong'}</button><button class="x" onclick="choreDel(${c.id})">✕</button></div>
  <div class="ca"><button class="g" onclick="choreDone(${c.id},${nx},'${y.start}')">${esc(N[nx])} làm thay</button><button class="g" onclick="choreSwap(${c.id})">Đổi lượt</button></div></div>`).join('')
- ||'<div class="empty"><b>Chưa có việc trực nhật</b>Thêm việc ở bên dưới để hai người luân phiên.</div>';
- $('tlist').innerHTML=rows.map(({c,y,done,per})=>`<div class="it" style="--c:${y.who?'var(--b)':'var(--a)'};cursor:pointer" onclick="go('truc')"><span class="dot chore-face">${ini(y.who)}</span><div class="m"><b>${esc(c.title)}</b><span>Đến lượt ${esc(N[y.who])} ${per}</span></div><div class="amt" style="font-size:13px">${done?'Đã xong':'Chưa làm'}</div></div>`).join('')}
+ ||'<div class="empty"><b>Chưa có việc trực nhật</b>Thêm việc ở bên dưới để mọi người luân phiên.</div>';
+ $('tlist').innerHTML=rows.map(({c,y,done,per})=>`<div class="it" style="--c:${['var(--a)','var(--b)','var(--amber)'][y.who%3]};cursor:pointer" onclick="go('truc')"><span class="dot chore-face">${ini(y.who)}</span><div class="m"><b>${esc(c.title)}</b><span>Đến lượt ${esc(N[y.who])} ${per}</span></div><div class="amt" style="font-size:13px">${done?'Đã xong':'Chưa làm'}</div></div>`).join('')}
 function choreDone(id,by,key){const c=(S.chores||[]).find(x=>x.id==id);if(!c)return;
  if(c.doneKey===key&&c.doneBy>=0)c.cnt[c.doneBy]=Math.max(0,c.cnt[c.doneBy]-1);
  if(by>=0){c.doneKey=key;c.doneBy=by;c.cnt[by]++}else{c.doneKey='';c.doneBy=-1}
  save();render();sync('choreDone',{id,by,key})}
-function choreSwap(id){const c=(S.chores||[]).find(x=>x.id==id);if(!c)return;c.who0=1-c.who0;c.doneKey='';c.doneBy=-1;save();render();sync('choreSwap',{id})}
+function choreSwap(id){const c=(S.chores||[]).find(x=>x.id==id);if(!c)return;
+ const N=S.names,y=cyc(c,isoD(),N),opts=N.map((n,i)=>`<option value="${i}"${i===y.who?' selected':''}>${esc(n)}</option>`).join('');
+ openMini('Đổi lượt trực',`<p class="hint" style="font-size:14px;margin:6px 0">Chọn người sẽ bắt đầu chu kỳ này. Các lượt sau xoay theo thứ tự trong phòng.</p><label>Người trực</label><select id="swho">${opts}</select>`,'Lưu',()=>{
+  const who=+$('swho').value;if(who===y.who)return true;
+  c.who0=who;c.doneKey='';c.doneBy=-1;save();render();sync('choreSwap',{id,who});toast('Đã đổi lượt sang '+N[who])})}
 function choreDel(id){if(!confirm('Xoá việc này khỏi lịch trực nhật?'))return;S.chores=(S.chores||[]).filter(x=>x.id!=id);save();render();sync('choreDel',{id})}
 $('cwd').innerHTML=WD.map((w,i)=>`<option value="${i}">${w}</option>`).join('');$('cwd').value=new Date().getDay();
 $('cev').onchange=()=>{$('cwdw').hidden=$('cev').value=='1'};$('cwdw').hidden=$('cev').value=='1';
 $('cadd').onclick=()=>{const title=$('ct').value.trim();if(!title){$('ct').focus();toast('Nhập tên việc');return}
  const ev=+$('cev').value;let start=isoD();if(ev>1){const t=dn(start),cur=new Date(t*864e5).getUTCDay();start=dstr(t-((cur-(+$('cwd').value)+7)%7))}
- const c={id:Date.now(),title,every:ev,start,who0:+$('cwho').value||0,time:$('ctm').value||'07:00',notify:$('cnf').checked?1:0,doneKey:'',doneBy:-1,cnt:[0,0]};
+ const c={id:Date.now(),title,every:ev,start,who0:+$('cwho').value||0,time:$('ctm').value||'07:00',notify:$('cnf').checked?1:0,doneKey:'',doneBy:-1,cnt:S.names.map(()=>0)};
  S.chores=(S.chores||[]).concat(c);save();render();$('ct').value='';sync('choreSave',{chore:c});toast('Đã thêm "'+title+'"')};
 let editing=null;
 const save=()=>{try{localStorage.setItem('ttt',JSON.stringify(S))}catch(e){}};
@@ -632,12 +642,12 @@ const save=()=>{try{localStorage.setItem('ttt',JSON.stringify(S))}catch(e){}};
  const mt={equal:'Chia đều',pct:'Theo %',fixed:'Số cụ thể',full:'Chia hết',none:'Tự chịu',pay:'Thanh toán'};
  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const dk=it=>it.date||(it.id>1e12?iso(new Date(it.id)):''),q=norm($('q').value.trim()),today=iso(new Date()),yest=iso(new Date(Date.now()-864e5));
- const L=S.items.filter(it=>!q||norm(it.name+' '+it.note+' '+N[it.payer]).includes(q)).sort((a,b)=>dk(b).localeCompare(dk(a))||b.id-a.id);
+ const L=S.items.filter(it=>!q||norm(it.name+' '+it.note+' '+N[it.payer]+' '+participants(it,N).map(j=>N[j]).join(' ')).includes(q)).sort((a,b)=>dk(b).localeCompare(dk(a))||b.id-a.id);
  let html='',cl=null,sum=0,buf='';const fl=()=>{if(cl!==null)html+=`<div class="gh"><b>${cl}</b><span>${fmt(sum)}</span></div>`+buf;buf='';sum=0};
  L.forEach(it=>{const k=dk(it),lab=k==today?'Hôm nay':k==yest?'Hôm qua':k?k.split('-').reverse().join('/'):'Không có ngày';if(lab!==cl){fl();cl=lab}sum+=+it.total||0;
-  buf+=`<div class="it${shown.has(it.id)?'':' new'}" data-id="${it.id}" style="--c:${it.mode=='pay'?'var(--mint)':it.payer?'var(--b)':'var(--a)'}"><span class="dot">${ini(it.payer)}</span>
- <div class="m"${it.mode=='pay'?'':` onclick="edit(${it.id})"`}><b>${E(it.name||'(chưa đặt tên)')}</b><span>${it.mode=='pay'?'<span class="tx-dir">'+E(N[it.payer])+' → '+E(N[1-it.payer])+'</span>':E(N[it.payer])+' chi'}${it.note?' · '+E(it.note):''}</span><em class="pill">${mt[it.mode]}${it.mode=='pct'?' '+(+it.val||0)+'%':''}</em></div>
- <div class="amt">${fmt(it.total)}<span>${it.mode=='pay'?'đã chuyển':E(N[1-it.payer])+' nợ '+fmt(share(it))}</span></div>
+  buf+=`<div class="it${shown.has(it.id)?'':' new'}" data-id="${it.id}" style="--c:${colorOf(it)}"><span class="dot">${ini(it.payer)}</span>
+ <div class="m"${it.mode=='pay'?'':` onclick="edit(${it.id})"`}><b>${E(it.name||'(chưa đặt tên)')}</b><span>${it.mode=='pay'?'<span class="tx-dir">'+E(N[it.payer])+' → '+E(recvOf(it,N))+'</span>':E(N[it.payer])+' chi'}${it.note?' · '+E(it.note):''}</span><em class="pill">${mt[it.mode]}${it.mode=='pct'?' '+(+it.val||0)+'%':''}</em></div>
+ <div class="amt">${fmt(it.total)}<span>${it.mode=='pay'?'đã chuyển':E(debtText(it,N))||'không ai nợ'}</span></div>
  <button class="x" onclick="del(${it.id})">✕</button></div>`});fl();
  $('list').innerHTML=html||(S.items.length?'<div class="empty"><b>Không tìm thấy khoản nào</b>Thử sửa từ khoá tìm kiếm.</div>':'<div class="empty"><b>Chưa có khoản chi nào</b>Bấm nút này để ghi khoản đầu tiên.<br><button class="btn-s" onclick="document.getElementById(\'fab\').click()">+ Thêm khoản chi</button></div>');
  L.forEach(it=>shown.add(it.id));
@@ -710,7 +720,7 @@ function quickFill(name){
  if(last){
   $('payer').value=last.payer;pickTo=last.to?last.to.slice():defTo(last.payer);if(last.mode==='pay')$('recv').value=last.recv==null?1-last.payer:last.recv;$('mode').value=last.mode;$('val').value=last.val||'';$('total').value=Math.round(+last.total||0);
   const avg=L.slice(0,3).reduce((s,x)=>s+(+x.total||0),0)/Math.min(3,L.length);
-  const how={equal:'chia đều',pct:'theo % '+last.val,fixed:'cố định '+fmt(last.val),full:'người kia trả hết',none:'tự chịu'}[last.mode]||'';
+  const how={equal:'chia đều',pct:'theo % '+last.val,fixed:'cố định '+fmt(last.val),full:'người khác trả hết',none:'tự chịu'}[last.mode]||'';
   $('qhint').textContent='Lần trước '+fmt(last.total)+(how?' · '+how:'')+(L.length>1?' · TB 3 lần '+fmt(avg):'')+' — sửa số tiền nếu khác';
  }else{$('mode').value='equal';$('val').value='';$('total').value='';$('qhint').textContent='Chưa có khoản "'+name+'" — nhập số tiền';$('total').focus()}
  vis();preview();
@@ -726,22 +736,24 @@ function renderStats(){
  $('slist').innerHTML=rows.map(r=>`<div class="stat-row"><span class="stat-label">${esc(r.label)}</span><span class="stat-track"><i class="stat-fill${r.cur?' cur':''}" style="width:${(r.total/max*100).toFixed(1)}%"></i></span><b class="stat-amount">${fmt(r.total)}</b></div>`).join('')
   +(Math.abs(delta)>=1?`<div class="hint" style="margin-top:4px">Kỳ này ${delta>0?'tăng':'giảm'} <b>${Math.abs(delta).toFixed(0)}%</b> so với kỳ trước</div>`:'')
   +(top.length?`<div class="hint" style="margin-top:4px">Tốn nhất kỳ này: ${top.map(x=>esc(x.name||'?')+' '+fmt(x.total)).join(' · ')}</div>`:'')
-  +`<div class="hint" style="margin-top:4px">Trung bình mỗi người/kỳ: <b>${fmt(avg/2)}</b></div>`;
+  +`<div class="hint" style="margin-top:4px">Trung bình mỗi người/kỳ: <b>${fmt(avg/S.names.length)}</b></div>`;
  $('savg').textContent=H.length?H.length+' kỳ đã chốt':'';
 }
 // ---- Chia sẻ / CSV ----
 const csvCell=c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':String(c);
 function csvText(items,names){
- const rows=[['Ngày','Nội dung','Số tiền','Người chi','Cách chia','Giá trị','Người kia chịu','Ghi chú']];
- items.forEach(it=>rows.push([it.date||'',it.name||'',Math.round(+it.total||0),names[it.payer]||'',it.mode||'',it.val||'',Math.round(share(it)),it.note||'']));
+ const rows=[['Ngày','Nội dung','Số tiền','Người chi','Cách chia','Giá trị','Số mỗi người nợ','Người được chia','Người nhận','Chi tiết nợ','Ghi chú']];
+ items.forEach(it=>rows.push([it.date||'',it.name||'',Math.round(+it.total||0),names[it.payer]||'',it.mode||'',it.val||'',shareFor(it,names),participants(it,names).map(j=>names[j]).join('; '),recvOf(it,names),debtText(it,names),it.note||'']));
  return rows.map(r=>r.map(csvCell).join(',')).join('\n');
 }
-function periodText(label,names,items,o){
- const total=items.filter(x=>x.mode!=='pay').reduce((s,x)=>s+(+x.total||0),0),net=o[1]-o[0];
- const lines=items.filter(x=>x.mode!=='pay').map(x=>'- '+x.name+' ('+names[x.payer]+' chi): '+fmt(x.total));
- const pays=items.filter(x=>x.mode==='pay').map(x=>'- Thanh toán: '+names[x.payer]+' → '+names[1-x.payer]+' '+fmt(x.total));
- return ['Tính tiền trọ — '+label,'Tổng chi: '+fmt(total),names[0]+': '+fmt(o[0])+' · '+names[1]+': '+fmt(o[1]),
-  (Math.abs(net)<1?'Hai bên hoà vốn':names[net>0?1:0]+' cần chuyển '+names[net>0?0:1]+' '+fmt(Math.abs(net)))].concat(lines,pays).join('\n');
+function periodText(label,names,items,bal){
+ const b=Array.isArray(bal)&&bal.length===names.length?bal:balancesOf(items,names),cs=settle(b);
+ const total=items.filter(x=>x.mode!=='pay').reduce((s,x)=>s+(+x.total||0),0);
+ const lines=items.filter(x=>x.mode!=='pay').map(x=>'- '+x.name+' ('+names[x.payer]+' chi): '+fmt(x.total)+(debtText(x,names)?' — '+debtText(x,names):''));
+ const pays=items.filter(x=>x.mode==='pay').map(x=>'- Thanh toán: '+names[x.payer]+' → '+recvOf(x,names)+' '+fmt(x.total));
+ const per=names.map((n,i)=>'- '+n+': '+(b[i]>=0?'được nhận '+fmt(b[i]):'phải trả '+fmt(-b[i])));
+ const due=cs.length?cs.map(c=>names[c.from]+' cần chuyển cho '+names[c.to]+' '+fmt(c.amount)):['Mọi người hoà vốn'];
+ return ['Tính tiền trọ — '+label,'Tổng chi: '+fmt(total)].concat(per,due,lines,pays).join('\n');
 }
 async function copyText(t,ok){
  try{await navigator.clipboard.writeText(t);toast(ok||'Đã sao chép');return}catch(e){}
@@ -753,10 +765,10 @@ async function copyText(t,ok){
 async function shareText(text){if(navigator.share){try{await navigator.share({title:'Tính tiền trọ',text});return}catch(e){if(e.name==='AbortError')return}}copyText(text,'Đã sao chép tóm tắt')}
 function shareCur(){
  if(!S.items.length){toast('Kỳ này chưa có khoản nào');return}
- const o=calc();
+ const bal=balances(S);
  openMini('Chia sẻ kỳ '+(S.month||''),'');
  $('mb').innerHTML='<button id="sm1" style="width:100%">Chia sẻ tóm tắt</button><button class="g" id="sm2" style="width:100%;margin-top:8px">Sao chép CSV</button><div class="hint" style="margin-top:8px">Tóm tắt gồm tổng chi, mỗi người phải trả, ai chuyển cho ai và danh sách khoản.</div>';
- $('sm1').onclick=()=>{closeMini();shareText(periodText(S.month||'Kỳ này',S.names,S.items,o))};
+ $('sm1').onclick=()=>{closeMini();shareText(periodText(S.month||'Kỳ này',S.names,S.items,bal))};
  $('sm2').onclick=()=>{closeMini();copyText(csvText(S.items,S.names),'Đã sao chép CSV')};
 }
 $('shcur').onclick=shareCur;
@@ -901,7 +913,7 @@ $('inv').onclick=async()=>{let r;try{r=await call('invite',{});if(r.error)throw 
  try{await navigator.clipboard.writeText(text);toast('Đã sao chép lời mời')}catch(e){}};
 $('rc').onclick=async()=>{if(!cfg.room)return;try{await navigator.clipboard.writeText(cfg.room);toast('Đã sao chép mã phòng')}catch(e){toast(cfg.room)}};
 // ---- Phiên bản: hiển thị + kiểm tra bản mới trên GitHub Pages ----
-const APP_V='ttt-v34',APP_DATE='28/11/2026',vNum=s=>+((String(s).match(/\d+/)||[0])[0]),vShow=()=>{$('vcur').textContent=APP_V.replace('ttt-','')+' · '+APP_DATE};
+const APP_V='ttt-v35',APP_DATE='29/11/2026',vNum=s=>+((String(s).match(/\d+/)||[0])[0]),vShow=()=>{$('vcur').textContent=APP_V.replace('ttt-','')+' · '+APP_DATE};
 let vLast=0;
 async function checkVer(auto){
  if(auto&&Date.now()-vLast<3e5)return;vLast=Date.now();

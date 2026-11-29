@@ -1,4 +1,4 @@
-const V='ttt-v34';
+const V='ttt-v35';
 const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png',
  './fonts/icielbc-cubano.woff2',
  './fonts/bevietnampro-400-vi.woff2','./fonts/bevietnampro-400-la.woff2',
