@@ -1,0 +1,21 @@
+{
+  "legacyDebt": {"month":"10/2026","names":["An","Bình"],"schema":1,
+    "items":[{"id":1,"name":"Tiền trọ","total":100000,"payer":0,"mode":"equal","val":0,"date":"2026-10-01","note":""}],
+    "rem":[],"hist":[],"chores":[]},
+  "legacy2": {"month":"10/2026","names":["An","Bình"],"schema":1,
+    "items":[
+      {"id":1,"name":"Tiền trọ","total":100000,"payer":0,"mode":"equal","val":0,"date":"2026-10-01","note":""},
+      {"id":2,"name":"Thanh toán","total":50000,"payer":1,"mode":"pay","val":0,"date":"2026-10-02","note":""}
+    ],"rem":[],"hist":[],"chores":[]},
+  "three": {"month":"11/2026","names":["An","Bình","Chi"],"schema":2,
+    "items":[
+      {"id":11,"name":"Tiền trọ","total":300000,"payer":0,"mode":"equal","val":0,"date":"2026-11-01","note":"","to":[0,1,2]},
+      {"id":12,"name":"Nước","total":200000,"payer":0,"mode":"equal","val":0,"date":"2026-11-02","note":"","to":[0,2]},
+      {"id":13,"name":"Thanh toán","total":50000,"payer":1,"mode":"pay","val":0,"date":"2026-11-03","note":"","recv":0}
+    ],"rem":[],"hist":[],"chores":[]},
+  "chain3": {"month":"11/2026","names":["An","Bình","Chi"],"schema":2,
+    "items":[
+      {"id":21,"name":"A trả cho B","total":100000,"payer":0,"mode":"equal","val":0,"date":"2026-11-01","note":"","to":[0,1]},
+      {"id":22,"name":"B trả cho C","total":100000,"payer":1,"mode":"equal","val":0,"date":"2026-11-02","note":"","to":[1,2]}
+    ],"rem":[],"hist":[],"chores":[]}
+}
