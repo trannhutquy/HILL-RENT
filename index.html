@@ -783,12 +783,13 @@ const saveCfg=()=>{try{localStorage.setItem('tttcfg',JSON.stringify({url:cfg.url
 const st=t=>{const e=$('st');e.title=t;e.dataset.s=/^Đang/.test(t)?'warn':/^Đã đồng bộ/.test(t)?'ok':/^Mất kết nối/.test(t)?'bad':'idle'};$('st').onclick=()=>{toast($('st').title);pull()};let busy=0,tm=0,pend=0;
 function apply(r){if(!r||r.error)throw new Error(r&&r.error||'?');
  const before=JSON.stringify(S);
- S={month:r.settings.month,names:r.settings.names,items:r.items.filter(x=>!delq.has(String(x.id))),rem:r.rem||[],hist:r.hist||[],chores:r.chores||[]};
+ S=migrate({month:r.settings.month,names:r.settings.names,items:r.items.filter(x=>!delq.has(String(x.id))),rem:r.rem||[],hist:r.hist||[],chores:r.chores||[]});
  if(editing&&!S.items.find(x=>x.id==editing))clear();
  save();const f=document.activeElement;
  if(f!==$('month'))$('month').value=S.month;
  if(f!==$('n0'))$('n0').value=S.names[0];
  if(f!==$('n1'))$('n1').value=S.names[1];
+  if(f!==$('n2'))$('n2').value=S.names[2]||'';
  if(firstApply||JSON.stringify(S)!==before){firstApply=false;render()}}
 async function call(op,data,ms){
  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),ms||30000),post=op!=='get';
@@ -850,7 +851,7 @@ async function pull(){
   const old=S.items,seen=lg('tttsynced');apply(r);if(seen){const m=diff(old,r.items);if(m)notify(m)}ls('tttsynced','1');st('Đã đồng bộ')}catch(e){st('Mất kết nối: '+e.message)}
  finally{pulling=false}}
 const lg=k=>{try{return localStorage.getItem(k)}catch(e){}},ls=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const sig=x=>[x.name,x.total,x.payer,x.mode,x.val,x.date,x.note].join('|');
+const sig=x=>[x.name,x.total,x.payer,x.mode,x.val,x.date,x.note,JSON.stringify(x.to||[]),x.recv||''].join('|');
 function diff(a,b){const m=new Map(a.map(x=>[String(x.id),sig(x)])),ids=new Set(b.map(x=>String(x.id)));
  const add=b.filter(x=>!m.has(String(x.id))),chg=b.filter(x=>m.has(String(x.id))&&m.get(String(x.id))!==sig(x)),del=a.filter(x=>!ids.has(String(x.id))).length;
  return [add.length&&'Khoản mới: '+add.slice(0,2).map(x=>x.name+' '+fmt(x.total)).join(', ')+(add.length>2?' và '+(add.length-2)+' khoản khác':''),chg.length&&'Sửa '+chg.length+' khoản',del&&'Xoá '+del+' khoản'].filter(Boolean).join('. ')}
