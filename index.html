@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tiền trọ">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <title>Tính tiền trọ</title>
 <style>
@@ -208,7 +208,7 @@ body:not([data-tab=home]):not([data-tab=chi]) #fab{display:none}
 
 /* ============ SHEETS ============ */
 #sheet,#msheet{position:fixed;z-index:20;display:none;align-items:flex-end;background:rgba(12,15,38,.46);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-#msheet{z-index:25}
+#msheet{z-index:55}
 #sheet.on,#msheet.on{display:flex;animation:backdropIn .18s ease both}
 @keyframes backdropIn{from{opacity:0}}
 #sheet .card,#msheet .card{width:100%;max-width:720px;margin:0 auto;border-radius:var(--r-lg) var(--r-lg) 0 0;max-height:92%;overflow:auto;padding:8px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 42px rgba(10,14,40,.24);animation:sheetIn var(--t-slow) var(--ease) both}
@@ -266,6 +266,34 @@ html.lock,html.lock body{overflow:hidden}
 .dot-status.bad{background:var(--rose)}
 .cf{position:fixed;width:8px;height:12px;border-radius:2px;z-index:70;pointer-events:none}
 
+/* ============ INSTALL BANNER / GUIDE ============ */
+.instbar,.gate-inst{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"ico tx x" "ico act act";align-items:start;gap:8px 11px;
+  border:1px solid color-mix(in srgb,var(--a) 28%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--a) 8%,var(--card)),color-mix(in srgb,var(--b) 6%,var(--card)))}
+.instbar{padding:12px 13px;margin:0 0 12px}
+.gate-inst{grid-template-columns:34px minmax(0,1fr) auto;margin-top:14px;padding:10px 11px;border-radius:var(--r)}
+.instbar[hidden],.gate-inst[hidden]{display:none}
+.inst-ico{grid-area:ico;width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--line);padding:3px;object-fit:contain}
+.gate-inst .inst-ico{width:34px;height:34px;border-radius:10px;padding:2px}
+.inst-tx{grid-area:tx;min-width:0}
+.inst-tx b{display:block;font-size:14px;font-weight:800;line-height:1.25;color:var(--ink)}
+.inst-tx span{display:block;font-size:12px;color:var(--mut);line-height:1.4;margin-top:2px}
+.gate-inst .inst-tx b{font-size:13px}
+.gate-inst .inst-tx span{font-size:11.5px}
+.inst-x{grid-area:x;margin:-4px -4px 0 0}
+.inst-act{grid-area:act;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.inst-btn{min-height:36px;padding:7px 14px;font-size:12.5px;border-radius:var(--pill);white-space:nowrap}
+.inst-steps{display:flex;flex-direction:column;gap:9px;margin:10px 0 2px}
+.inst-step{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--r-sm);background:var(--field);border:1px solid var(--line)}
+.inst-num{width:24px;height:24px;border-radius:50%;background:var(--a);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex:none;margin-top:1px}
+.inst-step-b{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--ink)}
+.inst-step-b small{display:block;font-size:12px;color:var(--mut);margin-top:3px}
+.inst-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:7px;background:var(--card);border:1px solid var(--line);font-weight:750;font-size:12.5px;vertical-align:middle;color:var(--a)}
+@media(min-width:540px){
+  .instbar{grid-template-columns:40px minmax(0,1fr) auto auto;grid-template-areas:"ico tx act x";align-items:center}
+  .instbar .inst-x{margin:0}
+}
+
 @media(hover:hover){
   button:hover{filter:brightness(1.04)}
   .it:hover{background:color-mix(in srgb,var(--a) 4%,transparent)}
@@ -305,7 +333,7 @@ html.lock,html.lock body{overflow:hidden}
   #v-truc.on{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:16px;align-items:start}
   #v-truc.on .card,#v-cai.on .card{margin:0}
   #v-cai.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  #v-cai #reset{grid-column:1/-1}
+  #v-cai #instcard,#v-cai #reset{grid-column:1/-1}
 
   #sheet,#msheet{inset:0;height:auto;align-items:center;justify-content:center;background:rgba(12,15,38,.54)}
   #sheet .card,#msheet .card{width:min(560px,calc(100vw - 48px));max-width:560px;max-height:88vh;padding:20px 24px 22px;border-radius:var(--r-lg);box-shadow:var(--sh-lg);animation:modalIn var(--t-slow) var(--ease) both}
@@ -324,6 +352,12 @@ html.lock,html.lock body{overflow:hidden}
 <div class="w">
 <div id="toast"></div>
 <div class="top"><h1 style="flex:1">Tính tiền trọ</h1><button id="qb" hidden title="Các thay đổi chưa gửi được lên Sheet — bấm để gửi lại"></button><span id="st" data-s="idle" title="Chưa kết nối"></span><button class="g" id="cfgb" style="flex:none" aria-label="Cài đặt">⚙️</button></div>
+<div id="instbar" class="card instbar" hidden role="region" aria-label="Cài đặt ứng dụng">
+<img class="inst-ico" src="icons/icon-192.png" alt="" width="40" height="40">
+<div class="inst-tx"><b id="instTitle"></b><span id="instSub"></span></div>
+<div class="inst-act"><button class="inst-btn" id="instGo" type="button"></button></div>
+<button class="x inst-x" id="instX" type="button" aria-label="Để sau">✕</button>
+</div>
 
 <section class="v on" id="v-home">
 <div class="card hero" id="hero"></div>
@@ -393,6 +427,9 @@ html.lock,html.lock body{overflow:hidden}
 </div>
 <div class="hint" id="vinfo">Bản đang chạy trên máy này.</div>
 </div>
+<div class="card" id="instcard" hidden><b>Cài app lên màn hình</b><span class="card-sub" id="instcardSub">Mở nhanh như app thật, dùng cả khi mất mạng và nhận thông báo ổn định.</span>
+<div class="row" style="margin-top:10px"><button class="btn-s" id="instcardBtn" type="button">Cài app</button></div>
+</div>
 <button class="g" id="reset" style="width:100%">Xoá hết khoản chi</button><div class="hint">Chỉ xoá các khoản của kỳ hiện tại, không xoá kỳ đã chốt.</div>
 </section>
 </div>
@@ -434,6 +471,12 @@ html.lock,html.lock body{overflow:hidden}
 <div class="gor">hoặc</div>
 <button class="g" id="gmk" style="width:100%">Tạo phòng mới</button>
 <div id="gerr" class="hint" style="color:var(--rose);min-height:18px;margin-top:10px"></div>
+<div id="gateInst" class="gate-inst" hidden>
+<img class="inst-ico" src="icons/icon-192.png" alt="" width="34" height="34">
+<div class="inst-tx"><b id="gateInstTitle"></b><span id="gateInstSub"></span></div>
+<div class="inst-act"><button class="btn-s inst-btn" id="gateInstGo" type="button"></button></div>
+<button class="x inst-x" id="gateInstX" type="button" aria-label="Để sau">✕</button>
+</div>
 </div></div>
 <button id="fab">+ Thêm khoản chi</button>
 <nav id="nav" style="--i:0"><i></i><button class="on" data-t="home"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Tổng quan</span></button><button data-t="chi"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Khoản chi</span></button><button data-t="truc"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span>Trực nhật</span></button><button data-t="nhac"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Nhắc hẹn</span></button><button data-t="cai"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Cài đặt</span></button></nav>
@@ -868,7 +911,7 @@ const FB={apiKey:'AIzaSyBZFZ4Ba_i-EyVbhaUJoLVVmypORq4Qvbg',authDomain:'tientro-2
 async function enablePush(){
  if(!FB.apiKey||!FB.vapidKey){toast('Chưa điền cấu hình Firebase trong index.html');return}
  if(!(cfg.url&&cfg.room)){toast('Hãy kết nối Google Sheet trước');return}
- if(!('Notification' in window)||!('serviceWorker' in navigator)){toast('Máy chưa hỗ trợ. Trên iPhone, hãy thêm app vào màn hình chính rồi mở từ đó.');return}
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){if(isIOS&&!isStandalone()){openInstallGuide();return}toast('Máy chưa hỗ trợ. Trên iPhone, hãy thêm app vào màn hình chính rồi mở từ đó.');return}
  const p=await Notification.requestPermission();
  if(p!=='granted'){$('notif').textContent='Thông báo: bị chặn';return}
  try{const b='https://www.gstatic.com/firebasejs/10.12.2';
@@ -914,7 +957,7 @@ $('inv').onclick=async()=>{let r;try{r=await call('invite',{});if(r.error)throw 
  try{await navigator.clipboard.writeText(text);toast('Đã sao chép lời mời')}catch(e){}};
 $('rc').onclick=async()=>{if(!cfg.room)return;try{await navigator.clipboard.writeText(cfg.room);toast('Đã sao chép mã phòng')}catch(e){toast(cfg.room)}};
 // ---- Phiên bản: hiển thị + kiểm tra bản mới trên GitHub Pages ----
-const APP_V='ttt-v35',APP_DATE='29/11/2026',vNum=s=>+((String(s).match(/\d+/)||[0])[0]),vShow=()=>{$('vcur').textContent=APP_V.replace('ttt-','')+' · '+APP_DATE};
+const APP_V='ttt-v36',APP_DATE='14/12/2026',vNum=s=>+((String(s).match(/\d+/)||[0])[0]),vShow=()=>{$('vcur').textContent=APP_V.replace('ttt-','')+' · '+APP_DATE};
 let vLast=0;
 async function checkVer(auto){
  if(auto&&Date.now()-vLast<3e5)return;vLast=Date.now();
@@ -964,5 +1007,121 @@ setInterval(pull,15000);setInterval(()=>{if(q.length)flush()},20000);addEventLis
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='pull')pull()});
 pull();
 if(q.length)flush();
+// ---- Cài app lên màn hình (Android/PC 1 chạm + hướng dẫn chi tiết cho iPhone & trình duyệt trong app) ----
+const ua=navigator.userAgent||'';
+const isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isAndroid=/Android/i.test(ua);
+const isInApp=/Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|MicroMessenger|TikTok|Snapchat/i.test(ua);
+const isIOSSafari=isIOS&&!isInApp&&!/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
+const isStandalone=()=>Boolean((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true||document.referrer.startsWith('android-app://'));
+const INST_HIDE_KEY='ttt_inst_hide';
+let deferredPrompt=null,appInstalled=false,fallbackReady=isIOS||isInApp;
+const isInstallDismissed=()=>+(lg(INST_HIDE_KEY)||0)>Date.now();
+const SVG_SHARE='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+const SVG_PLUS_BOX='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const SVG_SHARE_SM='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+function installCopy(){
+ if(deferredPrompt)return{title:'Chưa cài app Tính tiền trọ',sub:'Cài lên màn hình chính để mở nhanh và nhận thông báo ổn định.',gateSub:'Bấm để cài về máy như app thật.',btn:'Cài app ngay',cardSub:'Máy này chưa cài app — bấm để cài ngay lên màn hình.'};
+ if(isIOS&&isInApp)return{title:'Mở bằng Safari để cài app',sub:'Đang mở trong Zalo/ứng dụng khác. Mở bằng Safari để đưa ra màn hình chính.',gateSub:'Mở bằng Safari để cài app lên iPhone.',btn:'Cách cài iPhone',cardSub:'Đang mở trong ứng dụng khác — xem cách đưa app ra màn hình iPhone.'};
+ if(isIOS)return{title:'Cài app lên màn hình iPhone',sub:'Bấm <span style="display:inline-flex;vertical-align:-3px;color:var(--a)">'+SVG_SHARE_SM+'</span> <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> để dùng như app &amp; bật thông báo.',gateSub:'Đưa ra màn hình chính iPhone để mở nhanh.',btn:'Cách cài iPhone',cardSub:'Trên iPhone cần thêm qua Safari để mở toàn màn hình và bật thông báo đẩy.'};
+ if(isInApp)return{title:'Mở bằng trình duyệt để cài app',sub:'Đang mở trong Zalo/ứng dụng khác — mở bằng Chrome để cài nhanh.',gateSub:'Mở bằng Chrome để cài app về máy.',btn:'Cách cài app',cardSub:'Sao chép link mở bằng Chrome để cài đặt.'};
+ return{title:'Cài app Tính tiền trọ về máy',sub:'Đưa ra màn hình để mở nhanh như app thật, dùng cả khi mất mạng.',gateSub:'Đưa app ra màn hình để dùng nhanh hơn.',btn:'Cách cài app',cardSub:'Xem hướng dẫn cài đặt hoặc mở app ngoài màn hình chính.'};
+}
+function renderInstallUI(){
+ const standalone=isStandalone()||appInstalled;
+ const showBar=!standalone&&!isInstallDismissed()&&(!!deferredPrompt||fallbackReady);
+ const c=installCopy();
+ $('instbar').hidden=!showBar;
+ $('gateInst').hidden=!showBar;
+ $('instcard').hidden=standalone;
+ if(!standalone){
+  $('instTitle').textContent=c.title;$('instSub').innerHTML=c.sub;$('instGo').textContent=c.btn;
+  $('gateInstTitle').textContent=c.title;$('gateInstSub').textContent=c.gateSub;$('gateInstGo').textContent=c.btn;
+  $('instcardSub').textContent=c.cardSub;$('instcardBtn').textContent=c.btn;
+ }
+}
+const stepHtml=(n,html)=>`<div class="inst-step"><span class="inst-num">${n}</span><div class="inst-step-b">${html}</div></div>`;
+function openInstallGuide(){
+ const url=location.href.split('#')[0];
+ const shareBadge=`<span class="inst-badge">${SVG_SHARE} Chia sẻ</span>`;
+ const addBadge=`<span class="inst-badge">${SVG_PLUS_BOX} Thêm vào MH chính</span>`;
+ let title='Cách cài app về máy',lead='',steps=[],showCopy=false,copyLabel='Sao chép link';
+ if(isIOS&&isInApp){
+  title='Cài app lên iPhone';
+  lead='Bạn đang mở link trong ứng dụng khác (Zalo, Facebook…) nên iPhone chưa cho thêm ra màn hình chính tại đây.';
+  steps=[
+   'Bấm nút <b>⋯</b> hoặc biểu tượng trình duyệt ở góc màn hình, chọn <b>Mở bằng Safari</b>.<small>Hoặc bấm nút <b>Sao chép link</b> bên dưới rồi dán vào trình duyệt <b>Safari</b>.</small>',
+   'Trong <b>Safari</b>, bấm nút '+shareBadge+' ở thanh dưới màn hình.',
+   'Kéo xuống danh sách và chọn '+addBadge+' <i>(Add to Home Screen)</i>.',
+   'Bấm <b>Thêm</b> ở góc trên bên phải. Thoát Safari và mở app <b>Tiền trọ</b> ngoài màn hình chính!'
+  ];
+  showCopy=true;copyLabel='Sao chép link để mở bằng Safari';
+ }else if(isIOS){
+  title='Đưa app ra màn hình iPhone';
+  lead='Trên iPhone/iPad, làm theo 4 bước sau để cài app ra màn hình chính (và bật được thông báo đẩy):';
+  steps=isIOSSafari?[
+   'Bấm biểu tượng '+shareBadge+' ở thanh dưới màn hình Safari.<small>Trên iPad hoặc Safari bản mới, nút Chia sẻ có thể nằm ở góc trên hoặc trong nút <b>⋯</b>.</small>',
+   'Kéo xuống danh sách tùy chọn và bấm '+addBadge+' <i>(Add to Home Screen)</i>.',
+   'Bấm <b>Thêm</b> <i>(Add)</i> ở góc trên bên phải.',
+   'Quay ra màn hình chính và mở biểu tượng <b>Tiền trọ</b> mới tạo (mở từ đó để dùng toàn màn hình và nhận thông báo).'
+  ]:[
+   'Bấm biểu tượng '+shareBadge+' ở góc trên bên phải thanh địa chỉ <i>(nếu không thấy, hãy mở link này bằng <b>Safari</b>)</i>.',
+   'Kéo xuống danh sách và chọn '+addBadge+' <i>(Add to Home Screen)</i>.',
+   'Bấm <b>Thêm</b> <i>(Add)</i> ở góc trên bên phải.',
+   'Mở biểu tượng <b>Tiền trọ</b> ngoài màn hình chính để sử dụng như app thật và bật thông báo.'
+  ];
+  if(!isIOSSafari){showCopy=true;copyLabel='Sao chép link (mở bằng Safari)'}
+ }else if(isInApp){
+  title='Mở bằng trình duyệt để cài app';
+  lead='Bạn đang mở link bên trong ứng dụng khác (Zalo, Facebook…) nên chưa cài app trực tiếp được.';
+  steps=[
+   'Bấm nút <b>⋯</b> ở góc trên bên phải, chọn <b>Mở bằng Chrome / trình duyệt</b>.<small>Hoặc bấm nút <b>Sao chép link</b> bên dưới rồi dán vào Chrome.</small>',
+   'Khi trang mở trong Chrome, bấm nút <b>Cài app ngay</b> hiện ở đầu trang (hoặc bấm menu <b>⋮</b> → <b>Thêm vào màn hình chính</b>).'
+  ];
+  showCopy=true;copyLabel='Sao chép link để mở bằng Chrome';
+ }else if(isAndroid){
+  title='Cách cài app trên Android';
+  lead='Cài app lên màn hình chính giúp mở nhanh chỉ 1 chạm và nhận thông báo ổn định:';
+  steps=[
+   'Bấm nút menu <b>⋮</b> ở góc trên bên phải trình duyệt (Chrome / Edge / Samsung Internet).',
+   'Chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.',
+   'Bấm <b>Cài đặt</b> để đưa biểu tượng <b>Tiền trọ</b> ra màn hình chính.<small>Nếu máy bạn đã cài rồi, hãy đóng trình duyệt và mở biểu tượng Tiền trọ ngoài màn hình chính.</small>'
+  ];
+ }else{
+  title='Cách cài app trên máy tính';
+  lead='Bạn có thể cài Tính tiền trọ thành cửa sổ ứng dụng riêng ngay trên máy tính:';
+  steps=[
+   'Nhìn bên phải thanh địa chỉ Chrome/Edge, bấm biểu tượng <b>Cài đặt ứng dụng</b> (hình màn hình có mũi tên) — hoặc bấm menu <b>⋮</b> → <b>Truyền, lưu và chia sẻ</b> → <b>Cài đặt trang dưới dạng ứng dụng</b>.',
+   'Bấm <b>Cài đặt</b> để tạo shortcut ngoài màn hình.<small>Nếu đã cài rồi, bạn có thể mở trực tiếp ứng dụng <b>Tính tiền trọ</b> từ màn hình chính / Start Menu.</small>'
+  ];
+ }
+ const body=`<p class="hint" style="font-size:13.5px;margin:4px 0 8px">${lead}</p><div class="inst-steps">${steps.map((s,i)=>stepHtml(i+1,s)).join('')}</div>`+
+  (showCopy?`<button id="instCopyBtn" style="width:100%;margin-top:12px">${copyLabel}</button>`:'');
+ openMini(title,body,null,null);
+ if(showCopy&&$('instCopyBtn'))$('instCopyBtn').onclick=()=>copyText(url,isIOS?'Đã sao chép link — hãy dán vào Safari':'Đã sao chép link — hãy dán vào Chrome');
+}
+async function triggerInstall(){
+ if(deferredPrompt){
+  const ev=deferredPrompt;deferredPrompt=null;
+  try{
+   await ev.prompt();
+   const r=await ev.userChoice;
+   if(r&&r.outcome==='accepted'){appInstalled=true;renderInstallUI();toast('Đang cài app Tính tiền trọ…');return}
+  }catch(e){}
+  renderInstallUI();return;
+ }
+ openInstallGuide();
+}
+function dismissInstall(){ls(INST_HIDE_KEY,String(Date.now()+3*864e5));renderInstallUI()}
+$('instGo').onclick=triggerInstall;$('gateInstGo').onclick=triggerInstall;$('instcardBtn').onclick=triggerInstall;
+$('instX').onclick=dismissInstall;$('gateInstX').onclick=dismissInstall;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;renderInstallUI()});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;appInstalled=true;try{localStorage.removeItem(INST_HIDE_KEY)}catch(e){}renderInstallUI();toast('Đã cài app Tính tiền trọ')});
+if(window.matchMedia){const mq=matchMedia('(display-mode: standalone)');if(mq.addEventListener)mq.addEventListener('change',renderInstallUI)}
+if(navigator.getInstalledRelatedApps&&!isStandalone()){
+ navigator.getInstalledRelatedApps().then(apps=>{if(apps&&apps.length){appInstalled=true;renderInstallUI()}}).catch(()=>{});
+}
+renderInstallUI();
+if(!isStandalone()&&!fallbackReady)setTimeout(()=>{fallbackReady=true;renderInstallUI()},1000);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
